@@ -1,83 +1,149 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { onMounted, defineAsyncComponent } from 'vue';
+import { useDisplay } from 'vuetify';
 import Footer from './components/Footer.vue';
+import ThemeToggle from './components/ThemeToggle.vue';
 import Magias from './pages/Magias.vue';
-import Poderes from './pages/Poderes.vue';
-import Condicoes from './pages/Condicoes.vue';
-import Itens from './pages/Itens.vue';
-import Viagens from './pages/Viagens.vue';
-import Forja from './pages/Forja.vue';
-import Token from './pages/Token.vue';
 import { useFiltrosMagiasStore } from './stores/filtrosMagias';
 import { useFiltroPoderesStore } from './stores/filtroPoderes';
 import { useGlobalStore } from './stores/globalStore';
 
+// Só Magias (aba inicial) vai no pacote principal; o resto baixa quando a aba abre.
+const Poderes = defineAsyncComponent(() => import('./pages/Poderes.vue'));
+const Condicoes = defineAsyncComponent(() => import('./pages/Condicoes.vue'));
+const Itens = defineAsyncComponent(() => import('./pages/Itens.vue'));
+const Viagens = defineAsyncComponent(() => import('./pages/Viagens.vue'));
+const Forja = defineAsyncComponent(() => import('./pages/Forja.vue'));
+const Token = defineAsyncComponent(() => import('./pages/Token.vue'));
+
+const ABAS = [
+    { id: 1, nome: 'Magias', icone: 'mdi-auto-fix', pagina: Magias, dados: 'magias' },
+    { id: 2, nome: 'Poderes', icone: 'mdi-lightning-bolt', pagina: Poderes, dados: 'poderes' },
+    { id: 3, nome: 'Condições', icone: 'mdi-skull-crossbones-outline', pagina: Condicoes, evento: 'Condicoes' },
+    { id: 4, nome: 'Itens', icone: 'mdi-sword-cross', pagina: Itens },
+    { id: 5, nome: 'Viagens', icone: 'mdi-map-marker-path', pagina: Viagens },
+    { id: 6, nome: 'Forja', icone: 'mdi-anvil', pagina: Forja },
+    { id: 7, nome: 'Token', icone: 'mdi-account-circle-outline', pagina: Token },
+];
 
 const filtrosMagiasStore = useFiltrosMagiasStore();
 const filtroPoderesStore = useFiltroPoderesStore();
 const globalStore = useGlobalStore();
-const loading = ref(true);
+const { smAndUp } = useDisplay();
 
-function incluirEvento(tab) {
-  gtag('event', `clique_${tab}`, {
-    event_category: 'interacao',
-    event_label: `Botão ${tab}`,
-  });
+// Magias e Poderes dependem da API; as demais abas não, então nunca ficam presas a ela.
+const FONTES = {
+    magias: { store: filtrosMagiasStore, carregar: () => filtrosMagiasStore.loadMagias(), vazio: () => !filtrosMagiasStore.jsonMagias.length },
+    poderes: { store: filtroPoderesStore, carregar: () => filtroPoderesStore.loadPoderes(), vazio: () => !filtroPoderesStore.jsonPoderes.length },
+};
+function estado(fonte) {
+    if (!fonte) return 'pronto';
+    const { store, vazio } = FONTES[fonte];
+    if (store.loading) return 'carregando';
+    return vazio() ? 'erro' : 'pronto';
 }
 
-onMounted(async () => {
-    await Promise.all([
-        filtrosMagiasStore.loadMagias(),
-        filtroPoderesStore.loadPoderes()
-    ]);
-    loading.value = false;
+function incluirEvento(tab) {
+    // o gtag pode não existir (bloqueador de anúncios): analytics nunca deve quebrar a aba
+    window.gtag?.('event', `clique_${tab}`, {
+        event_category: 'interacao',
+        event_label: `Botão ${tab}`,
+    });
+}
+
+onMounted(() => {
+    // em paralelo; cada aba aparece assim que o seu dado chega
+    Object.values(FONTES).forEach((fonte) => fonte.carregar());
 });
 </script>
+
 <template>
     <v-app>
-        <template v-if="loading">
-            <v-container class="fill-height d-flex flex-column align-center justify-center">
-                <v-progress-circular indeterminate color="tormentaText" size="64" width="7" />
-                <div class="mt-4 font-tormenta">Carregando dados...</div>
-            </v-container>
-        </template>
-        <template v-else>
-            <v-tabs :model-value="globalStore.currentTab" @update:model-value="globalStore.setCurrentTab" align-tabs="center" color="#ebebea">
-                <v-tab :value="1" @click="incluirEvento('Magias')">Magias</v-tab>
-                <v-tab :value="2" @click="incluirEvento('Poderes')">Poderes</v-tab>
-                <v-tab :value="3" @click="incluirEvento('Condicoes')">Condições</v-tab>
-                <v-tab :value="4" @click="incluirEvento('Itens')">Itens</v-tab>
-                <v-tab :value="5" @click="incluirEvento('Viagens')">Viagens</v-tab>
-                <v-tab :value="6" @click="incluirEvento('Forja')">Forja</v-tab>
-                <v-tab :value="7" @click="incluirEvento('Token')">Token</v-tab>
+        <v-app-bar flat class="topo" :height="56">
+            <v-app-bar-title class="topo__titulo">Grimório Tormenta 20</v-app-bar-title>
+            <v-tabs
+                :model-value="globalStore.currentTab"
+                align-tabs="center"
+                color="white"
+                slider-color="ouro"
+                show-arrows
+                class="topo__tabs"
+                @update:model-value="globalStore.setCurrentTab"
+            >
+                <v-tab
+                    v-for="aba in ABAS"
+                    :key="aba.id"
+                    :value="aba.id"
+                    :prepend-icon="smAndUp ? aba.icone : undefined"
+                    :aria-label="aba.nome"
+                    @click="incluirEvento(aba.evento || aba.nome)"
+                >
+                    {{ aba.nome }}
+                </v-tab>
             </v-tabs>
-            <v-main>
-                <v-tabs-window :model-value="globalStore.currentTab" @update:model-value="globalStore.setCurrentTab">
-                    <v-tabs-window-item :value="1">
-                        <Magias></Magias>
-                    </v-tabs-window-item>
-                    <v-tabs-window-item :value="2">
-                        <Poderes></Poderes>
-                    </v-tabs-window-item>
-                    <v-tabs-window-item :value="3">
-                        <Condicoes></Condicoes>
-                    </v-tabs-window-item>
-                    <v-tabs-window-item :value="4">
-                        <Itens></Itens>
-                    </v-tabs-window-item>
-                    <v-tabs-window-item :value="5">
-                        <Viagens></Viagens>
-                    </v-tabs-window-item>
-                    <v-tabs-window-item :value="6">
-                        <Forja></Forja>
-                    </v-tabs-window-item>
-                    <v-tabs-window-item :value="7">
-                        <Token></Token>
-                    </v-tabs-window-item>
-                </v-tabs-window>
-            </v-main>
-            <Footer></Footer>
-        </template>
+            <template #append>
+                <ThemeToggle />
+            </template>
+        </v-app-bar>
+
+        <v-main>
+            <v-tabs-window
+                :model-value="globalStore.currentTab"
+                @update:model-value="globalStore.setCurrentTab"
+            >
+                <!-- cada aba só é montada na primeira vez que é aberta -->
+                <v-tabs-window-item
+                    v-for="aba in ABAS"
+                    :key="aba.id"
+                    :value="aba.id"
+                    :transition="false"
+                    :reverse-transition="false"
+                >
+                    <v-container
+                        v-if="estado(aba.dados) === 'carregando'"
+                        class="estado d-flex flex-column align-center justify-center ga-4"
+                    >
+                        <v-progress-circular indeterminate color="tormentaText" size="64" width="7" />
+                        <div class="font-tormenta">Carregando dados...</div>
+                    </v-container>
+                    <v-container
+                        v-else-if="estado(aba.dados) === 'erro'"
+                        class="estado d-flex flex-column align-center justify-center ga-4"
+                    >
+                        <v-alert type="error" variant="tonal" max-width="520" icon="mdi-cloud-off-outline">
+                            Não foi possível carregar os dados de {{ aba.nome.toLowerCase() }}. Verifique a conexão e tente de novo.
+                        </v-alert>
+                        <v-btn color="tormentaText" prepend-icon="mdi-refresh" @click="FONTES[aba.dados].carregar()">
+                            Tentar de novo
+                        </v-btn>
+                    </v-container>
+                    <component :is="aba.pagina" v-else />
+                </v-tabs-window-item>
+            </v-tabs-window>
+        </v-main>
+        <Footer />
     </v-app>
 </template>
-<style scoped></style>
+
+<style scoped>
+/* mesmo vermelho do banner da página, sem emenda: os dois formam um bloco só */
+.v-toolbar.topo {
+    color: #fff !important;
+    background: var(--banner-fundo) !important;
+}
+.estado {
+    min-height: 60vh;
+}
+.topo__titulo {
+    font-family: 'Tormenta20', var(--fonte-ui);
+    word-spacing: -0.4ch;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.topo__tabs {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+    max-width: 60%; /* evita sobrepor título e toggle */
+}
+</style>

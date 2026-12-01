@@ -1,219 +1,128 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useDisplay } from 'vuetify';
-import { useFiltroPoderesStore } from '../stores/filtroPoderes';
+import PageBanner from '../components/PageBanner.vue';
+import PoderCard from '../components/PoderCard.vue';
 import DialogPoder from '../components/DialogPoder.vue';
+import PaginacaoBarra from '../components/PaginacaoBarra.vue';
+import { useFiltroPoderesStore } from '../stores/filtroPoderes';
+import { usePaginacao } from '../composables/usePaginacao';
+
+const filtros = useFiltroPoderesStore();
 const { mdAndUp } = useDisplay();
 
-const filtroPoderes = useFiltroPoderesStore();
+const { porPagina, pagina, mostrandoTudo, totalPaginas, deslocamento, visiveis } = usePaginacao(
+    computed(() => filtros.filteredJson)
+);
 
-const ITEMS_OPTIONS = [30, 50, 'Tudo'];
-const isShowingAll = computed(() => maxItemsPerPage.value === 'Tudo');
+const dialogoAberto = ref(false);
+// no desktop a leitura vira uma coluna ao lado da lista
+const leituraLateral = computed(() => dialogoAberto.value && mdAndUp.value);
+const indiceAberto = ref(0);
 
-const maxItemsPerPage = ref(30);
-const modelPagination = ref(1);
-const poderesComputed = computed(() => {
-    if (maxItemsPerPage.value === 'Tudo') {
-        return filtroPoderes.filteredJson;
-    } else {
-        const startIndex =
-            (modelPaginationComputed.value - 1) * maxItemsPerPage.value;
-        const endIndex = startIndex + maxItemsPerPage.value;
-        return filtroPoderes.filteredJson.slice(startIndex, endIndex);
-    }
-});
-watch([maxItemsPerPage, () => filtroPoderes.filteredJson.length], () => {
-  const totalPages = paginationComputed.value;
-  if (modelPagination.value > totalPages) {
-    modelPagination.value = totalPages;
-  }
-});
-watch(() => filtroPoderes.filteredJson.length, (newLength, oldLength) => {
-  if (oldLength === 0 && newLength > 0) {
-    modelPagination.value = 1;
-  }
-});
-
-const paginationComputed = computed(() => {
-    if (maxItemsPerPage.value === 'Tudo') return 1;
-    return Math.ceil(filtroPoderes.filteredJson.length / maxItemsPerPage.value);
-});
-const modelPaginationComputed = computed({
-    get: () =>
-        modelPagination.value > paginationComputed.value
-            ? paginationComputed.value
-            : modelPagination.value,
-    set: (val) => (modelPagination.value = val),
-});
+function abrir(posicaoNaPagina) {
+    indiceAberto.value = deslocamento.value + posicaoNaPagina;
+    dialogoAberto.value = true;
+}
 </script>
+
 <template>
-    <v-container fluid :width="mdAndUp ? '1200' : '100%'">
-        <v-responsive
-            class="text-center fill-height"
-            :width="mdAndUp ? '1200' : '100%'"
-        >
-            <!-- BARRA PESQUISA -->
-            <v-responsive class="mx-0 pa-1">
-                <v-text-field
-                    v-model="filtroPoderes.filtroPesquisa.nome"
-                    hide-details
-                    clearable
-                    label="Poder"
-                    placeholder="Acuidade com Arma..."
-                    variant="solo"
-                    bg-color="tormentaText"
-                    class="mx-4 custom-placeholer"
-                    @update:model-value="filtroPoderes.filterPoderes"
-                />
-            </v-responsive>
-            <v-responsive class="mx-0 pa-1">
-                <v-text-field
-                    v-model="filtroPoderes.filtroPesquisa.texto"
-                    hide-details
-                    clearable
-                    label="Procurar no Texto"
-                    placeholder="Com uma ação padrão..."
-                    variant="solo"
-                    bg-color="tormentaText"
-                    class="mx-4 custom-placeholer"
-                    @update:model-value="filtroPoderes.filterPoderes"
-                />
-            </v-responsive>
-            <v-responsive class="mx-0 pa-1">
-                <v-autocomplete
-                    v-model="filtroPoderes.filtroPesquisa.tags"
-                    :items="filtroPoderes.filtroOpcoes.Tags"
-                    multiple
-                    clearable
-                    chips
-                    closable-chips
-                    label="Tags"
-                    variant="solo"
-                    hide-details
-                    item-value="value"
-                    item-title="name"
-                    bg-color="tormentaText"
-                    class="mx-4 custom-placeholer"
-                    @update:model-value="filtroPoderes.filterPoderes"
-                />
-            </v-responsive>
-            <v-responsive class="mx-0 pa-1">
-                <v-select
-                    v-model="filtroPoderes.filtroPesquisa.referencia"
-                    :items="filtroPoderes.filtroOpcoes.Referência"
-                    multiple
-                    clearable
-                    chips
-                    closable-chips
-                    label="Referência"
-                    variant="solo"
-                    hide-details
-                    bg-color="tormentaText"
-                    class="mx-4 custom-placeholer"
-                    @update:model-value="filtroPoderes.filterPoderes"
-                />
-            </v-responsive>
+    <div>
+        <PageBanner titulo="Poderes" subtitulo="Gerais, de classe, de origem, concedidos e mais" />
 
-            <v-btn
-                color="tormentaText"
-                class="mx-2 mt-1"
-                @click="filtroPoderes.resetFiltro"
-            >
-                Limpar Filtros
-            </v-btn>
-            <h4 class="pa-0 my-2 font-tormenta poderes-title">
-                {{ filtroPoderes.filteredJson.length }} de
-                {{ filtroPoderes.jsonPoderes.length }} poderes encontrados
-            </h4>
-            <!-- CARDS CONTAINER -->
-            <v-container fluid class="d-flex flex-wrap justify-center pt-1">
-                <v-hover v-slot="{ isHovering }">
-                    <v-card
-                        v-for="(poder, index) in poderesComputed"
-                        :key="poder.id"
-                        class="ma-2 pa-2 d-flex flex-column align-center justify-space-between"
-                        :class="{ 'on-hover': isHovering }"
-                        hover
-                        :elevation="isHovering ? 12 : 6"
-                        width="300"
+        <div class="pagina layout-leitura" :class="{ 'layout-leitura--aberto': leituraLateral }">
+        <section class="layout-leitura__lista">
+            <div class="barra-busca">
+                <div class="grade-filtros grade-filtros--larga">
+                    <v-text-field
+                        v-model="filtros.filtroPesquisa.nome"
+                        label="Poder"
+                        placeholder="Acuidade com Arma..."
+                        prepend-inner-icon="mdi-magnify"
+                        clearable
+                        hide-details
+                        @update:model-value="filtros.filtrarComAtraso"
+                    />
+                    <v-text-field
+                        v-model="filtros.filtroPesquisa.texto"
+                        label="Procurar no texto"
+                        placeholder="Com uma ação padrão..."
+                        prepend-inner-icon="mdi-text-search"
+                        clearable
+                        hide-details
+                        @update:model-value="filtros.filtrarComAtraso"
+                    />
+                </div>
+                <div class="grade-filtros grade-filtros--larga">
+                    <v-autocomplete
+                        v-model="filtros.filtroPesquisa.tags"
+                        :items="filtros.filtroOpcoes.Tags"
+                        item-value="value"
+                        item-title="name"
+                        label="Tags"
+                        multiple
+                        clearable
+                        chips
+                        closable-chips
+                        hide-details
+                        @update:model-value="filtros.filterPoderes"
+                    />
+                    <v-select
+                        v-model="filtros.filtroPesquisa.referencia"
+                        :items="filtros.filtroOpcoes.Referência"
+                        label="Referência"
+                        multiple
+                        clearable
+                        chips
+                        closable-chips
+                        hide-details
+                        @update:model-value="filtros.filterPoderes"
+                    />
+                </div>
+                <div class="d-flex justify-end">
+                    <v-btn
+                        variant="text"
+                        color="tormentaText"
+                        prepend-icon="mdi-filter-remove-outline"
+                        @click="filtros.resetFiltro"
                     >
-                        <v-card-title
-                            class="text-tormentaText text-wrap font-tormenta text-center"
-                        >
-                            {{ poder.nome }}
-                        </v-card-title>
-                        <v-card-subtitle
-                            class="pb-2 d-flex justify-center flex-wrap ga-1"
-                            style="opacity: 1!important;"
-                        >
-                            <span
-                                style="
-                                    font-size: 0.9rem;
-                                    border: 1px solid #ce2a28;
-                                    font-weight: 400;
-                                    color: white;
-                                    font-weight: bold;
-                                    border-radius: 30px;
-                                "
-                                class="px-2"
-                                v-for="tag in poder.tags"
-                                :key="tag"
-                            >
-                                {{ filtroPoderes.convertTag(tag) }}
-                            </span>
-                        </v-card-subtitle>
-                        <span class="mb-1"><strong>Referência: </strong>{{ poder.referencia }};&nbsp</span>
+                        Limpar filtros
+                    </v-btn>
+                </div>
+            </div>
 
-                        <DialogPoder :poderIndex="index + (isShowingAll ? 0 : (modelPaginationComputed - 1) * maxItemsPerPage)" />
-                    </v-card>
-                </v-hover>
-            </v-container>
-        </v-responsive>
-        <v-responsive :width="mdAndUp ? '1000' : ''" v-if="!isShowingAll">
-            <v-row no-gutters justify="end" class="my-4">
-                <span class="mr-3 d-flex align-center">Itens por página</span>
-                <v-select
-                    v-model="maxItemsPerPage"
-                    :items="ITEMS_OPTIONS"
-                    variant="solo-filled"
-                    hide-details
-                    style="max-width: fit-content !important"
-                ></v-select>
+            <p class="contagem">
+                {{ filtros.filteredJson.length }} de {{ filtros.jsonPoderes.length }} poderes encontrados
+            </p>
 
-                <v-pagination
-                    style="min-width: 400px !important"
-                    v-model="modelPaginationComputed"
-                    :length="paginationComputed"
-                    :total-visible="3"
-                ></v-pagination>
-            </v-row>
-        </v-responsive>
-        <v-responsive :width="mdAndUp ? '1000' : ''" v-else>
-            <v-row no-gutters justify="end" class="my-4">
-                <span class="mr-3 d-flex align-center">Itens por página</span>
-                <v-select
-                    v-model="maxItemsPerPage"
-                    :items="ITEMS_OPTIONS"
-                    variant="solo-filled"
-                    hide-details
-                    style="max-width: fit-content !important;margin-right: 40px;"
-                ></v-select>
-            </v-row>
-        </v-responsive>
-    </v-container>
+            <div v-if="filtros.filteredJson.length" class="grade-cartas">
+                <PoderCard
+                    v-for="(poder, i) in visiveis"
+                    :key="poder.id"
+                    :poder="poder"
+                    :ativa="dialogoAberto && deslocamento + i === indiceAberto"
+                    @abrir="abrir(i)"
+                />
+            </div>
+            <v-alert v-else type="info" variant="tonal" icon="mdi-book-search-outline">
+                Nenhum poder combina com a busca. Tente remover algum filtro.
+            </v-alert>
+
+            <PaginacaoBarra
+                v-model:pagina="pagina"
+                v-model:por-pagina="porPagina"
+                :total-paginas="totalPaginas"
+                :mostrando-tudo="mostrandoTudo"
+            />
+        </section>
+
+        <DialogPoder v-model="dialogoAberto" v-model:indice="indiceAberto" />
+        </div>
+    </div>
 </template>
+
 <style scoped>
-:deep(.v-label) {
-    color: white !important;
-    opacity: 1;
-    font-weight: bolder;
-}
-:deep(.v-field--active) {
-    font-weight: 400 !important;
-}
-.poderes-title {
-    color: #ce2a28;
-    text-shadow: 0 2px 8px #000a;
-    letter-spacing: 1px;
+.grade-filtros--larga {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 }
 </style>

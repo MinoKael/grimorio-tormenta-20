@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import PageBanner from '../components/PageBanner.vue'
 
 const distancia = ref(100)
 const deslocamentoCustom = ref(9)
@@ -29,8 +30,10 @@ const resultados = computed(() => {
 </script>
 
 <template>
-  <v-container class="travel-calculator py-8">
-    <v-card class="mx-auto" max-width="600">
+  <div>
+  <PageBanner titulo="Viagens" subtitulo="Quanto tempo leva a jornada" />
+  <section class="pagina">
+    <v-card class="mx-auto" max-width="640" variant="outlined">
       <v-card-text class="pt-6">
         <v-row>
           <v-col cols="12">
@@ -80,13 +83,18 @@ const resultados = computed(() => {
         </v-list>
       </v-card-text>
 
-      <v-footer class="text-caption pa-4">
+      <div class="livro text-caption pa-4 nota">
         *Cálculos baseados em 8 horas de marcha por dia. Em caso de marcha forçada, a distância por hora dobra, mas a cada hora o personagem deve passar em um teste de Fortitude (CD 15 +1 por teste anterior) ou perde 1d6 pontos de vida.
-      </v-footer>
+      </div>
     </v-card>
-  </v-container>
+  </section>
+  </div>
 </template>
 
 <style scoped>
-
+.nota {
+  font-style: italic;
+  color: rgb(var(--v-theme-subtitulo));
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
 </style>

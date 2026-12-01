@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref, shallowRef } from 'vue';
 import { getData } from '../plugins/global';
+import { debounce, normalizeString } from '../utils/texto';
 
 const base = {
     nome: '',
@@ -235,21 +236,29 @@ const PREDEFINED_TAGS = [
 
 export const useFiltroPoderesStore = defineStore('filtroPoderes', () => {
     const filtroPesquisa = reactive({ ...base });
-    const jsonPoderes = ref([]);
-    const filteredJson = ref([]);
+    const jsonPoderes = shallowRef([]);
+    const filteredJson = shallowRef([]);
     const loading = ref(true);
+
+    // textos já normalizados, na ordem de jsonPoderes (feito uma vez, no load)
+    let indice = [];
 
     async function loadPoderes() {
         loading.value = true;
-        const rawJson = await getData(import.meta.env.VITE_PODERES_API_URL) || [];
-        jsonPoderes.value = rawJson
-        filteredJson.value = rawJson;
+        const bruto = (await getData(import.meta.env.VITE_PODERES_API_URL)) || [];
+        indice = bruto.map((poder) => ({
+            nome: normalizeString(poder.nome),
+            texto: normalizeString(poder.texto),
+            referencia: normalizeString(poder.referencia),
+        }));
+        jsonPoderes.value = bruto;
+        filteredJson.value = bruto;
         loading.value = false;
     }
 
     function resetFiltro() {
-        Object.keys(base).forEach((key) => {
-            filtroPesquisa[key] = base[key];
+        Object.keys(base).forEach((chave) => {
+            filtroPesquisa[chave] = Array.isArray(base[chave]) ? [] : base[chave];
         });
         filterPoderes();
     }
@@ -259,58 +268,52 @@ export const useFiltroPoderesStore = defineStore('filtroPoderes', () => {
         Referência: ['Tormenta 20', 'Dragão Brasil', 'Guia de NPCs','Atlas de Arton', 'Ameaças de Arton', 'Deuses de Arton', 'Heróis de Arton', 'Guia de Deuses Menores']
     });
 
-    function stringSearch(input, filter) {
-        if (!filter || filter.trim() === '') {
-            return true;
-        }
-        return normalizeString(input).includes(normalizeString(filter));
-    }
-    function normalizeString(string) {
-        if (string == null) return '';
-        if (Number.isInteger(string)) return string.toString();
-        return string
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/\s/g, '')
-            .toLowerCase();
-    }
     function filterPoderes() {
-        filteredJson.value = jsonPoderes.value.filter((poder) => {
-          return (
-            stringSearch(poder.nome, filtroPesquisa.nome) &&
-            new RegExp(normalizeString(filtroPesquisa.texto), 'i').test(normalizeString(poder.texto)) &&
-            applyFilterArray(filtroPesquisa.tags, poder.tags) &&
-            applyFilter(filtroPesquisa.referencia, poder.referencia)
-          );
-        });
-    };
+        const termoNome = normalizeString(filtroPesquisa.nome);
+        const termoTexto = normalizeString(filtroPesquisa.texto);
+        const tags = filtroPesquisa.tags;
+        const referencias = filtroPesquisa.referencia.map(normalizeString);
 
-    function applyFilter(filterValues, poderProperty) {
-        if (filterValues.length === 0) return true;
-        return filterValues.some((x) => normalizeString(poderProperty).includes(normalizeString(x)))
+        const origem = jsonPoderes.value;
+        const resultado = [];
+        for (let i = 0; i < origem.length; i++) {
+            const linha = indice[i];
+            if (termoNome && !linha.nome.includes(termoNome)) continue;
+            if (termoTexto && !linha.texto.includes(termoTexto)) continue;
+            if (tags.length) {
+                const doPoder = origem[i].tags;
+                if (!Array.isArray(doPoder) || !tags.some((t) => doPoder.includes(t))) continue;
+            }
+            if (referencias.length && !referencias.some((r) => linha.referencia.includes(r))) continue;
+            resultado.push(origem[i]);
+        }
+        filteredJson.value = resultado;
     }
-    function applyFilterArray(filterValues, poderProperty) {
-        if (filterValues.length === 0) return true;
 
-        if (!Array.isArray(poderProperty)) return false;
+    /** Para campos de texto: espera a pessoa parar de digitar. */
+    const filtrarComAtraso = debounce(filterPoderes, 180);
 
-        return filterValues.some((x) => poderProperty.includes(x));
-    }
+    const filtrosAtivos = computed(
+        () => (filtroPesquisa.tags.length ? 1 : 0) + (filtroPesquisa.referencia.length ? 1 : 0)
+    );
+
+    const nomesDasTags = new Map(PREDEFINED_TAGS.map((t) => [t.value, t.name]));
     function convertTag(tag) {
-        const predefinedTag = PREDEFINED_TAGS.find(t => t.value === tag);
-        return predefinedTag ? predefinedTag.name : tag;
+        return nomesDasTags.get(tag) ?? tag;
     }
 
     return {
         loadPoderes,
         loading,
         filterPoderes,
+        filtrarComAtraso,
         filteredJson,
         jsonPoderes,
         resetFiltro,
         normalizeString,
         filtroPesquisa,
         filtroOpcoes,
+        filtrosAtivos,
         convertTag
     };
 })

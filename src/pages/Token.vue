@@ -1,6 +1,7 @@
 <script setup>
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
 import TokenCanvas from '../components/TokenCanvas.vue';
+import PageBanner from '../components/PageBanner.vue';
 import {
     AJUSTE_PADRAO,
     CATEGORIAS_DISPONIVEIS,
@@ -233,6 +234,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+    <div>
+    <PageBanner titulo="Criar Token" subtitulo="Monte tokens para mesa virtual a partir de qualquer imagem" />
     <v-container ref="raiz" class="py-6">
         <v-row>
             <v-col cols="12" md="3">
@@ -432,18 +435,19 @@ onBeforeUnmount(() => {
 
         <v-snackbar v-model="mostrarAviso" :timeout="4000" color="grey-darken-3">{{ aviso }}</v-snackbar>
     </v-container>
+    </div>
 </template>
 
 <style scoped>
 .zona {
-    border: 1px dashed rgba(255, 255, 255, 0.25);
+    border: 1px dashed rgba(var(--v-border-color), 0.4);
     border-radius: 6px;
     transition: border-color 0.2s, background-color 0.2s;
 }
 
 .zona--ativa {
-    border-color: #ce2a28;
-    background-color: rgba(206, 42, 40, 0.08);
+    border-color: rgb(var(--v-theme-tormentaText));
+    background-color: rgba(var(--v-theme-tormentaText), 0.08);
 }
 
 /* em telas largas a coluna passa de 700px e o canvas quadrado empurraria os

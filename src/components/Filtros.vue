@@ -1,36 +1,35 @@
 <script setup>
 import { useFiltrosMagiasStore } from '../stores/filtrosMagias';
+
 const filtros = useFiltrosMagiasStore();
 
-const { mdAndUp } = defineProps(['mdAndUp']);
+// "Círculo" -> "circulo": mesma chave usada pela store
+const chave = (rotulo) => filtros.normalizeString(rotulo);
 </script>
+
 <template>
-    <v-row no-gutters>
-        <v-col
-            v-for="(value, key) in filtros.filtroOpcoes"
-            :key="key"
-            cols="12"
-            :style="mdAndUp ? 'flex: 0 0 20%; max-width:100%' : ''"
-        >
-            <v-responsive class="ma-1">
-                <v-select
-                    v-if="key != 'Referência'"
-                    :key="key"
-                    :label="key"
-                    :items="value"
-                    v-model="
-                        filtros.filtroPesquisa[filtros.normalizeString(key)]
-                    "
-                    multiple
-                    clearable
-                    chips
-                    variant="solo"
-                    density="comfortable"
-                    bg-color="tormentaText"
-                    hide-details
-                    @update:model-value="filtros.filterMagias"
-                />
-            </v-responsive>
-        </v-col>
-    </v-row>
+    <div class="grade-filtros">
+        <template v-for="(opcoes, rotulo) in filtros.filtroOpcoes" :key="rotulo">
+            <v-select
+                v-if="rotulo !== 'Referência'"
+                v-model="filtros.filtroPesquisa[chave(rotulo)]"
+                :label="rotulo"
+                :items="opcoes"
+                multiple
+                clearable
+                hide-details
+                @update:model-value="filtros.filterMagias"
+            >
+                <template #selection="{ item, index }">
+                    <v-chip v-if="index === 0" size="small" label class="mr-1">{{ item.title }}</v-chip>
+                    <span
+                        v-if="index === 1"
+                        class="text-caption texto-subtitulo"
+                    >
+                        +{{ filtros.filtroPesquisa[chave(rotulo)].length - 1 }}
+                    </span>
+                </template>
+            </v-select>
+        </template>
+    </div>
 </template>

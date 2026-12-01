@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { getData } from '../plugins/global.js';
+import PageBanner from '../components/PageBanner.vue';
 
 const itens = reactive({
   armas: { data: [] },
@@ -125,17 +126,19 @@ onMounted(async () => {
 </script>
 
 <template>
-  <v-container class="builder-container py-10">
+  <div>
+  <PageBanner titulo="Forja de Itens" subtitulo="Monte melhorias, materiais e encantos e veja o preço e a CD de Ofício" />
+  <v-container class="builder-container py-6">
     <v-row>
       <v-col cols="12" md="5">
         <v-card variant="outlined" class="pa-4 mb-4 border-red">
-          <div class="text-h6 mb-4 font-weight-black text-uppercase text-red-darken-4">Configuração</div>
+          <div class="font-tormenta-sm mb-4 texto-vermelho">Configuração</div>
           <v-autocomplete v-model="selecionadoBase" :items="itensBase" item-title="nome" return-object label="Item Base" variant="filled" class="mb-2" />
           <v-autocomplete v-model="selecionadasMelhorias" :items="listaMelhorias" :item-title="(e)=>e.nome + ' | ' + '(' + e.grupo + ')'" :item-value="(e)=>e.nome+e.grupo" return-object label="Melhorias (Superiores)" multiple chips closable-chips variant="outlined" class="mb-2" />
           <v-expand-transition>
             <v-autocomplete v-if="selecionadasMelhorias.some(m => m.nome === 'Material Especial')" v-model="selecionadoMaterialEspecial" :items="listaMateriasEspeciais" item-title="nome" return-object label="Material Especial" variant="outlined" color="amber-darken-4" class="mb-2" />
           </v-expand-transition>
-          <v-autocomplete v-model="selecionadosEncantos" :items="listaEncantos" :item-title="(e)=>e.nome + ' | ' + '(' + e.grupo + ')'"return-object label="Encantos (Mágicos)" multiple chips closable-chips variant="outlined" />
+          <v-autocomplete v-model="selecionadosEncantos" :items="listaEncantos" :item-title="(e)=>e.nome + ' | ' + '(' + e.grupo + ')'" return-object label="Encantos (Mágicos)" multiple chips closable-chips variant="outlined" />
         </v-card>
         <v-card v-if="calcularFinanceiro" color="grey-darken-4" theme="dark">
           <v-card-text>
@@ -147,7 +150,7 @@ onMounted(async () => {
               </v-col>
               <v-col cols="5" class="text-right">
                 <div class="text-caption text-grey">CD OFÍCIO</div>
-                <v-chip color="red-darken-4" size="large" label class="text-h6 font-weight-black">{{ calcularFinanceiro.cd }}</v-chip>
+                <v-chip color="tormentaText" variant="flat" size="large" label class="text-h6 font-weight-black">{{ calcularFinanceiro.cd }}</v-chip>
               </v-col>
             </v-row>
           </v-card-text>
@@ -156,24 +159,24 @@ onMounted(async () => {
 
       <v-col cols="12" md="7">
         <v-card v-if="selecionadoBase" elevation="8" class="item-sheet">
-          <v-toolbar color="red-darken-4" density="compact">
+          <v-toolbar color="primary" density="compact">
             <v-toolbar-title class="text-uppercase font-weight-black">{{ nomeDinamico }}</v-toolbar-title>
           </v-toolbar>
           <v-card-text>
             <div class="mb-4">
               <div class="d-flex justify-space-between border-bottom pb-1 mb-2">
-                <span class="text-button text-red-darken-4 font-weight-bold">Descrição</span>
-                <span class="text-caption grey--text">{{ selecionadoBase.grupo }}</span>
+                <span class="rotulo">Descrição</span>
+                <span class="text-caption texto-subtitulo">{{ selecionadoBase.grupo }}</span>
               </div>
               <p class="text-body-2 font-italic">{{ selecionadoBase.descricao }}</p>
             </div>
-            <div v-if="selecionadoMaterialEspecial" class="mb-4 pa-3 bg-amber-lighten-5 rounded border-amber">
+            <div v-if="selecionadoMaterialEspecial" class="mb-4 pa-3 rounded material-box">
               <div class="d-flex justify-space-between align-center mb-1">
                 <span class="font-weight-black text-amber-darken-4 text-uppercase">Material: {{ selecionadoMaterialEspecial.nome }}</span>
                 <v-spacer />
                 <v-chip size="x-small" color="amber-darken-4" variant="flat">Material Especial</v-chip>
               </div>
-              <p class="text-caption text-grey-darken-3 mb-2">{{ selecionadoMaterialEspecial.descricao }}</p>
+              <p class="text-caption mb-2">{{ selecionadoMaterialEspecial.descricao }}</p>
               <v-divider class="mb-2" />
               <div class="text-body-2 font-weight-medium">
                 <v-icon size="small" color="amber-darken-4">mdi-sparkles</v-icon>
@@ -183,7 +186,7 @@ onMounted(async () => {
               </div>
             </div>
             <div v-if="selecionadasMelhorias.length" class="mt-4">
-              <div class="text-button text-amber-darken-4 border-bottom mb-2 d-block font-weight-bold">Melhorias</div>
+              <div class="rotulo border-bottom mb-2 d-block">Melhorias</div>
               <v-expansion-panels variant="accordion" multiple>
                 <v-expansion-panel v-for="m in selecionadasMelhorias" :key="m.nome">
                   <v-expansion-panel-title class="font-weight-bold">
@@ -191,18 +194,18 @@ onMounted(async () => {
                     <v-chip size="x-small" color="grey-lighten-1" class="mr-1" variant="outlined">{{ m.grupo }}</v-chip>
                     <v-chip size="x-small" color="amber-darken-4" variant="flat">{{ m.efeito }}</v-chip>
                   </v-expansion-panel-title>
-                  <v-expansion-panel-text class="text-body-2 grey-text">{{ m.descricao }}</v-expansion-panel-text>
+                  <v-expansion-panel-text class="text-body-2">{{ m.descricao }}</v-expansion-panel-text>
                 </v-expansion-panel>
               </v-expansion-panels>
             </div>
             <div v-if="selecionadosEncantos.length" class="mt-6">
-              <div class="text-button text-purple-darken-1 border-bottom mb-2 d-block font-weight-bold">Encantos</div>
+              <div class="rotulo border-bottom mb-2 d-block">Encantos</div>
               <v-expansion-panels variant="accordion" multiple>
                 <v-expansion-panel v-for="e in selecionadosEncantos" :key="e.nome">
-                  <v-expansion-panel-title class="font-weight-bold text-purple-darken-1">
+                  <v-expansion-panel-title class="font-weight-bold text-info">
                     {{ e.nome }} <v-spacer />
                     <v-chip size="x-small" color="grey-lighten-1" class="mr-1" variant="outlined">{{ e.grupo }}</v-chip>
-                    <v-chip v-if="e.efeito" size="x-small" color="purple-darken-1" variant="outlined">{{ e.efeito }}</v-chip>
+                    <v-chip v-if="e.efeito" size="x-small" color="info" variant="outlined">{{ e.efeito }}</v-chip>
                   </v-expansion-panel-title>
                   <v-expansion-panel-text class="text-body-2"><div v-html="e.descricao"></div></v-expansion-panel-text>
                 </v-expansion-panel>
@@ -214,11 +217,15 @@ onMounted(async () => {
       </v-col>
     </v-row>
   </v-container>
+  </div>
 </template>
 
 <style scoped>
-.border-bottom { border-bottom: 2px solid #e0e0e0; }
-.item-sheet { border: 2px solid #b71c1c; border-radius: 8px; }
-.border-red { border-color: #b71c1c !important; }
-.border-amber { border: 1px solid #ffb300; }
+.border-bottom { border-bottom: 2px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.item-sheet { border: 2px solid rgb(var(--v-theme-tormentaText)); }
+.border-red { border-color: rgb(var(--v-theme-tormentaText)) !important; }
+.material-box {
+  background: rgba(var(--v-theme-ouro), 0.16);
+  border: 1px solid rgb(var(--v-theme-ouro));
+}
 </style>

@@ -1,160 +1,37 @@
 <script setup>
-import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
+import { computed } from 'vue';
+import DialogLeitura from './DialogLeitura.vue';
 import { useFiltroPoderesStore } from '../stores/filtroPoderes';
+import { destacar } from '../utils/texto';
 
-const filtroPoderes = useFiltroPoderesStore();
-const dialog = ref(false);
-const { poderIndex } = defineProps(['poderIndex']);
+/** Diálogo único dos poderes: a página só informa qual índice abrir. */
+const aberto = defineModel({ type: Boolean, default: false });
+const indice = defineModel('indice', { type: Number, default: 0 });
 
-const currentIndex = ref(poderIndex);
-const currentPoder = computed(() => filtroPoderes.filteredJson[currentIndex.value]);
-
-function nextPoder() {
-    if (currentIndex.value < filtroPoderes.filteredJson.length - 1) {
-        currentIndex.value++;
-    }
-}
-function prevPoder() {
-    if (currentIndex.value > 0) {
-        currentIndex.value--;
-    }
-}
-watch(dialog, () => {
-    if(dialog.value) {
-        currentIndex.value = poderIndex;
-    }
-});
-function highlightMatches(originalText, searchTerm) {
-    if (!searchTerm) return originalText;
-
-    const normalizedSearch = filtroPoderes.normalizeString(searchTerm);
-    if (!normalizedSearch) return originalText;
-
-    const normalizedChars = [];
-    const positionMap = [];
-
-    for (let i = 0; i < originalText.length; i++) {
-        const norm = filtroPoderes.normalizeString(originalText[i]);
-        for (let j = 0; j < norm.length; j++) {
-        normalizedChars.push(norm[j]);
-        positionMap.push(i); 
-        }
-    }
-
-    const normalizedText = normalizedChars.join('');
-    const matchIndices = [];
-
-    let i = 0;
-    while (i <= normalizedText.length - normalizedSearch.length) {
-        if (normalizedText.slice(i, i + normalizedSearch.length) === normalizedSearch) {
-        matchIndices.push([i, i + normalizedSearch.length]);
-        i += normalizedSearch.length; 
-        } else {
-        i++;
-        }
-    }
-
-    if (matchIndices.length === 0) return originalText;
-    
-    let result = '';
-    let lastIndex = 0;
-
-    for (const [startNorm, endNorm] of matchIndices) {
-        const startOrig = positionMap[startNorm];
-        const endOrig = positionMap[endNorm - 1] + 1;
-
-        result += originalText.slice(lastIndex, startOrig);
-        result += `<mark>${originalText.slice(startOrig, endOrig)}</mark>`;
-        lastIndex = endOrig;
-    }
-
-    result += originalText.slice(lastIndex);
-    return result;
-}
-const handleKey = (event) => {
-    if (event.key === 'ArrowLeft') {
-    prevPoder();
-    } else if (event.key === 'ArrowRight') {
-    nextPoder();
-    }
-};
-
-onMounted(() => {
-    window.addEventListener('keydown', handleKey);
-});
-
-onUnmounted(() => {
-    window.removeEventListener('keydown', handleKey);
-});
-
+const filtros = useFiltroPoderesStore();
+const poder = computed(() => filtros.filteredJson[indice.value]);
+// recalcula só quando o poder aberto ou o termo buscado mudam
+const textoComDestaque = computed(() =>
+    poder.value ? destacar(poder.value.texto, filtros.filtroPesquisa.texto) : ''
+);
 </script>
+
 <template>
-    <v-dialog
-        v-model="dialog"
-        height="90%"
-        max-width="800px"
-        scrollable
-        transition="dialog-bottom-transition"
-        activator="parent"
-        scrim="background"
-        style="min-height: 50%;"
-    >
-        <v-card>
-            <v-card-item class="pb-0">
-                <v-card-title class="text-tormentaText text-wrap font-tormenta-lg text-center">
-                    {{ currentPoder.nome }}
-                </v-card-title>
-            </v-card-item>
-            <div class="d-flex flex-column text-body-1 pl-6">
-                <v-card-subtitle
-                    class="pb-2 d-flex justify-center flex-wrap ga-1"
-                >
-                    <span
-                        style="
-                            font-size: 0.9rem;
-                            background-color: #ce2a28;
-                            color: white;
-                            font-weight: bold;
-                            border-radius: 30px;
-                        "
-                        class="px-2"
-                        v-for="tag in currentPoder.tags"
-                        :key="tag"
-                    >
-                        {{ filtroPoderes.convertTag(tag) }}
-                    </span>
-                </v-card-subtitle>
-                <span class="text-tormentaText font-tormenta-xs"><strong>Referência:</strong> </span> {{ currentPoder.referencia }};&nbsp
+    <DialogLeitura v-model="aberto" v-model:indice="indice" :total="filtros.filteredJson.length">
+        <template v-if="poder">
+            <h2 class="leitura-titulo">{{ poder.nome }}</h2>
+            <div v-if="poder.tags?.length" class="d-flex justify-center flex-wrap ga-1 mb-3">
+                <span v-for="tag in poder.tags" :key="tag" class="etiqueta etiqueta--cheia">
+                    {{ filtros.convertTag(tag) }}
+                </span>
             </div>
-            <v-divider class="my-3"></v-divider>
-            <v-card-text class="pt-2">
+            <p class="livro text-center mb-0">
+                <span class="rotulo">Referência:</span> {{ poder.referencia }}
+            </p>
 
-                <p class="text-pre-wrap" v-html="highlightMatches(currentPoder.texto, filtroPoderes.filtroPesquisa.texto)"></p>
+            <hr class="ornamento" />
 
-                <v-divider class="my-3"></v-divider>
-            </v-card-text>
-            <v-card-actions class="d-flex justify-space-between" style="width: 100%;">
-                <v-btn icon @click="prevPoder" :disabled="currentIndex === 0">
-                    <v-icon>mdi-arrow-left</v-icon>
-                </v-btn>
-                <v-btn color="tormentaText font-tormenta" class="mx-2" style="flex: 1;" @click="dialog = false">
-                    Fechar
-                </v-btn>
-                <v-btn icon @click="nextPoder" :disabled="currentIndex === filtroPoderes.filteredJson.length - 1">
-                    <v-icon>mdi-arrow-right</v-icon>
-                </v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+            <div class="livro livro-justificado text-pre-wrap" v-html="textoComDestaque" />
+        </template>
+    </DialogLeitura>
 </template>
-<style scoped>
-:deep(.v-card-subtitle) {
-    opacity: 1 !important;
-}
-mark {
-  background-color: yellow;
-  color: black;
-  padding: 0 2px;
-  border-radius: 2px;
-}
-</style>

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref, shallowRef } from 'vue';
 import { getData } from '../plugins/global';
+import { chaveOrdem, debounce, normalizeString } from '../utils/texto';
 
 const base = {
     nome: '',
@@ -17,6 +18,20 @@ const base = {
     referencia: [],
 };
 
+// campos filtrados por texto (menos nome e efeito, que têm regra própria)
+const CAMPOS_LISTA = [
+    ['alcance', 'Alcance'],
+    ['alvo', 'Alvo'],
+    ['area', 'Área'],
+    ['circulo'],
+    ['duracao', 'Duração'],
+    ['escola'],
+    ['execucao', 'Execução'],
+    ['resistencia', 'Resistência'],
+    ['tipo'],
+    ['referencia', 'Referência'],
+];
+
 export const useFiltrosMagiasStore = defineStore('filtrosMagias', () => {
     const filtroPesquisa = reactive({ ...base });
     const filtroOpcoes = reactive({
@@ -32,179 +47,128 @@ export const useFiltrosMagiasStore = defineStore('filtrosMagias', () => {
             'Necromancia',
             'Transmutação',
         ],
-        Execução: [
-            'Livre',
-            'Reação',
-            'Padrão',
-            'Movimento',
-            'Completa',
-            'Outros',
-        ],
-        Alcance: [
-            'Pessoal',
-            'Toque',
-            'Curto',
-            'Médio',
-            'Longo',
-            'Ilimitado',
-            'Outros',
-        ],
+        Execução: ['Livre', 'Reação', 'Padrão', 'Movimento', 'Completa', 'Outros'],
+        Alcance: ['Pessoal', 'Toque', 'Curto', 'Médio', 'Longo', 'Ilimitado', 'Outros'],
         Alvo: ['Criatura', 'Objeto', 'Você', 'Outros'],
-        Área: [
-            'Cilindro',
-            'Cone',
-            'Cubo',
-            'Esfera',
-            'Linha',
-            'Quadrado',
-            'Outros',
-        ],
+        Área: ['Cilindro', 'Cone', 'Cubo', 'Esfera', 'Linha', 'Quadrado', 'Outros'],
         Efeito: ['Efeitos'],
-        Duração: [
-            'Instantânea',
-            'Cena',
-            'Sustentada',
-            'Descarregada',
-            'Outros',
-        ],
+        Duração: ['Instantânea', 'Cena', 'Sustentada', 'Descarregada', 'Outros'],
         Resistência: ['Fortitude', 'Reflexos', 'Vontade', 'Outros'],
-        Referência: ['Tormenta 20', 'Dragão Brasil', 'Guia de NPCs','Atlas de Arton', 'Ameaças de Arton', 'Deuses de Arton', 'Heróis de Arton']
+        Referência: [
+            'Tormenta 20',
+            'Dragão Brasil',
+            'Guia de NPCs',
+            'Atlas de Arton',
+            'Ameaças de Arton',
+            'Deuses de Arton',
+            'Heróis de Arton',
+        ],
     });
 
-    const jsonMagias = ref([]);
-    const filteredJson = ref([]);
+    // listas grandes: só a troca da lista inteira precisa ser reativa
+    const jsonMagias = shallowRef([]);
+    const filteredJson = shallowRef([]);
     const loading = ref(true);
+
+    // campos já normalizados, na mesma ordem de jsonMagias (feito uma vez, no load)
+    let indice = [];
+    // opções normalizadas por filtro (feito uma vez)
+    const opcoesNorm = {};
+    for (const [campo, rotulo] of CAMPOS_LISTA) {
+        if (rotulo && filtroOpcoes[rotulo]) opcoesNorm[campo] = filtroOpcoes[rotulo].map(normalizeString);
+    }
 
     async function loadMagias() {
         loading.value = true;
-        const rawJson = await getData(import.meta.env.VITE_MAGIAS_API_URL) || [];
-        jsonMagias.value = rawJson.sort((a,b) => {
-            const nomeA = a.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
-            const nomeB = b.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
-            if(nomeA < nomeB){
-                return -1;
+        const bruto = (await getData(import.meta.env.VITE_MAGIAS_API_URL)) || [];
+        const ordenadas = bruto
+            .map((magia) => ({ magia, chave: chaveOrdem(magia.nome) }))
+            .sort((a, b) => (a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0))
+            .map(({ magia }) => magia);
+
+        indice = ordenadas.map((magia) => {
+            const linha = { nome: normalizeString(magia.nome), nulo: {} };
+            for (const [campo] of CAMPOS_LISTA) {
+                linha[campo] = normalizeString(magia[campo]);
+                linha.nulo[campo] = magia[campo] === null;
             }
-            if(nomeA > nomeB){
-                return 1;
-            }
-            return 0;
+            linha.efeitoNulo = magia.efeito === null;
+            return linha;
         });
-        filteredJson.value = jsonMagias.value;
+        jsonMagias.value = ordenadas;
+        filteredJson.value = ordenadas;
         loading.value = false;
     }
 
     function resetFiltro() {
-        Object.keys(base).forEach((key) => {
-            filtroPesquisa[key] = base[key];
+        Object.keys(base).forEach((chave) => {
+            filtroPesquisa[chave] = Array.isArray(base[chave]) ? [] : base[chave];
         });
         filterMagias();
     }
 
-    function stringSearch(input, filter) {
-        if (!filter || filter.trim() === '') {
-            return true;
-        }
-        return normalizeString(input).includes(normalizeString(filter));
-    }
-
-    function normalizeString(string) {
-        if (string == null) return '';
-        if (Number.isInteger(string)) return string.toString();
-        return string
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/\s/g, '')
-            .toLowerCase();
-    }
-
     function filterMagias() {
-        filteredJson.value = jsonMagias.value.filter((magia) => {
-          return (
-            stringSearch(magia.nome, filtroPesquisa.nome) &&
-            applyFilter(
-              filtroPesquisa.alcance,
-              magia.alcance,
-              filtroOpcoes.Alcance
-            ) &&
-            applyFilter(
-              filtroPesquisa.alvo,
-              magia.alvo,
-              filtroOpcoes.Alvo
-            ) &&
-            applyFilter(
-              filtroPesquisa.area,
-              magia.area,
-              filtroOpcoes.Área
-            ) &&
-            applyFilter(filtroPesquisa.circulo, magia.circulo) &&
-            applyFilter(
-              filtroPesquisa.duracao,
-              magia.duracao,
-              filtroOpcoes.Duração
-            ) &&
-            applyFilter(
-              filtroPesquisa.efeito,
-              magia.efeito,
-              filtroOpcoes.Efeito,
-              true
-            ) &&
-            applyFilter(filtroPesquisa.escola, magia.escola) &&
-            applyFilter(
-              filtroPesquisa.execucao,
-              magia.execucao,
-              filtroOpcoes.Execução
-            ) &&
-            applyFilter(
-              filtroPesquisa.resistencia,
-              magia.resistencia,
-              filtroOpcoes.Resistência
-            ) &&
-            applyFilter(filtroPesquisa.tipo, magia.tipo)
-            &&
-            applyFilter(
-              filtroPesquisa.referencia,
-              magia.referencia,
-              filtroOpcoes.Referencia)
-          );
-        });
+        const termoNome = normalizeString(filtroPesquisa.nome);
+        const efeitoOk =
+            filtroPesquisa.efeito.length === 0 ||
+            (filtroPesquisa.efeito.length === 1 && filtroPesquisa.efeito[0] === 'Efeitos');
+        const efeitoExigeValor = filtroPesquisa.efeito.length === 1;
+
+        // só os filtros ativos entram no laço
+        const ativos = CAMPOS_LISTA.filter(([campo]) => filtroPesquisa[campo].length > 0).map(([campo]) => ({
+            campo,
+            valores: filtroPesquisa[campo].map(normalizeString),
+            outros: filtroPesquisa[campo].includes('Outros'),
+            opcoes: opcoesNorm[campo] || [],
+        }));
+
+        const origem = jsonMagias.value;
+        const resultado = [];
+        for (let i = 0; i < origem.length; i++) {
+            const linha = indice[i];
+            if (termoNome && !linha.nome.includes(termoNome)) continue;
+            if (!efeitoOk) continue;
+            if (efeitoExigeValor && linha.efeitoNulo) continue;
+
+            let passa = true;
+            for (const filtro of ativos) {
+                const valor = linha[filtro.campo];
+                const casa =
+                    filtro.valores.some((v) => valor.includes(v)) ||
+                    (filtro.outros && !linha.nulo[filtro.campo] && !filtro.opcoes.some((o) => valor.includes(o)));
+                if (!casa) {
+                    passa = false;
+                    break;
+                }
+            }
+            if (passa) resultado.push(origem[i]);
+        }
+        filteredJson.value = resultado;
     }
 
-    function applyFilter(
-        filterValues,
-        magiaProperty,
-        filterOptions,
-        isTipoEfeito
-    ) {
-        if (isTipoEfeito) {
-            return (
-                filterValues.length === 0 ||
-                (filterValues.length === 1 &&
-                    filterValues[0] === 'Efeitos' &&
-                    magiaProperty !== null)
-            );
+    /** Para campos de texto: espera a pessoa parar de digitar. */
+    const filtrarComAtraso = debounce(filterMagias, 180);
+
+    const filtrosAtivos = computed(() => {
+        let total = 0;
+        for (const chave of Object.keys(base)) {
+            if (chave === 'nome') continue;
+            if (filtroPesquisa[chave]?.length) total++;
         }
-        return (
-            filterValues.length === 0 ||
-            filterValues.some((x) =>
-                normalizeString(magiaProperty).includes(normalizeString(x))
-            ) ||
-            (filterValues.includes('Outros') &&
-                magiaProperty !== null &&
-                !filterOptions.some((x) =>
-                    normalizeString(magiaProperty).includes(normalizeString(x))
-                ))
-        );
-    }
+        return total;
+    });
 
     return {
         loadMagias,
         loading,
         filterMagias,
+        filtrarComAtraso,
         filteredJson,
         jsonMagias,
         resetFiltro,
         normalizeString,
         filtroPesquisa,
         filtroOpcoes,
+        filtrosAtivos,
     };
 });

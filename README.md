@@ -18,6 +18,7 @@ Este projeto é um grimório digital para o RPG Tormenta 20. Ele permite aos usu
 
 - **Pesquisa de Magias**: Permite aos usuários pesquisar rituais por nome, elemento, círculo, etc.
 - **Filtros Avançados**: Filtra magias e poderes com base em várias propriedades.
+- **Tema claro e escuro**: o escuro é o padrão; o botão no cabeçalho alterna para o claro (paleta do livro) e a escolha fica salva no navegador.
 - **Condições**: Exibe informações detalhadas sobre todas as condições do Livro de Regras.
 - **Token**: Monta tokens para mesa virtual a partir de qualquer imagem, com enquadramento livre, edição em lote e saída em PNG ou WebP.
 

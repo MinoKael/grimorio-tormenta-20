@@ -1,314 +1,236 @@
 <script setup>
-import { ref, toRefs, onMounted, reactive, computed } from 'vue';
+import { ref, onMounted, reactive, computed, shallowReactive } from 'vue';
 import { getData } from '../plugins/global.js';
 import DataTableItens from '../components/DataTableItens.vue';
-import { useDisplay } from 'vuetify';
-import { useGlobalStore } from '../stores/globalStore.js';
-const globalStore = useGlobalStore();
-const { mdAndUp } = useDisplay();
+import PageBanner from '../components/PageBanner.vue';
+import { normalizeString } from '../utils/texto';
 
-const itens = reactive({
-    armas: { armas: [] },
+const itens = shallowReactive({
+    armas: { data: [] },
     armaduras_escudos: {},
     itens_gerais: {},
     itens_superiores: {},
     itens_magicos: {},
 });
-const {
-    armas,
-    armaduras_escudos,
-    itens_gerais,
-    itens_superiores,
-    itens_magicos
-} = toRefs(itens);
+const carregando = ref(true);
 
-const search = reactive({
-    armas: '',
-    armaduras_escudos: '',
-    itens_gerais: '',
-    encantos: '',
-    itens_magicos: ''
-});
-const currentTable = ref(null);
-const radio = ref('armas');
+const search = reactive({});
+const selecionada = ref('armas');
 
-const tabelas = reactive([
-    {
+const CATEGORIAS_MAGICAS = ['armas', 'armaduras_escudos', 'acessorios', 'esotericos'];
+const juntar = (campo) =>
+    computed(() =>
+        CATEGORIAS_MAGICAS.flatMap((cat) => {
+            const bloco = itens.itens_magicos?.[cat];
+            return bloco?.[campo] || (campo === 'especificos' ? bloco?.especificas : null) || [];
+        })
+    );
+const encantosMagicos = juntar('encantos');
+const especificosMagicos = juntar('especificos');
+
+const coluna = (title, key) => ({ title, key, align: 'start' });
+const expandir = { title: '', key: 'data-table-expand' };
+
+/**
+ * Cada tabela guarda as linhas já ordenadas e com o texto de busca
+ * normalizado (calculado uma vez, quando os dados chegam). Digitar só filtra.
+ */
+function criarTabela({ nome, title, icon, headers, fonte, campos, ordenar = true }) {
+    const linhas = computed(() => {
+        const origem = [...(fonte() || [])];
+        if (ordenar) origem.sort((a, b) => a.nome.localeCompare(b.nome));
+        return origem.map((item) => ({
+            item,
+            texto: (campos ? campos.map((c) => item[c]) : Object.values(item))
+                .map(normalizeString)
+                .join('\u0001'),
+        }));
+    });
+    const items = computed(() => {
+        const termo = normalizeString(search[nome]);
+        return termo
+            ? linhas.value.filter((l) => l.texto.includes(termo)).map((l) => l.item)
+            : linhas.value.map((l) => l.item);
+    });
+    return { nome, title, icon, headers: [expandir, ...headers], items };
+}
+
+const tabelas = [
+    criarTabela({
         nome: 'armas',
         title: 'Armas',
         icon: 'mdi-sword',
         headers: [
-            { title: '', key: 'data-table-expand'},
-            { title: 'Arma', key: 'nome', align: 'start' },
-            { title: 'Proposito', key: 'proposito', align: 'start' },
-            { title: 'Empunhadura', key: 'empunhadura', align: 'start' },
-            { title: 'Preço', key: 'preco', align: 'start' },
-            { title: 'Dano', key: 'dano', align: 'start' },
-            { title: 'Crítico', key: 'critico', align: 'start' },
-            { title: 'Alcance', key: 'alcance', align: 'start' },
-            { title: 'Tipo', key: 'tipo', align: 'start' },
-            { title: 'Espaços', key: 'espacos', align: 'start' },
-            { title: 'Referência', key: 'referencia', align: 'start' }
+            coluna('Arma', 'nome'),
+            coluna('Proposito', 'proposito'),
+            coluna('Empunhadura', 'empunhadura'),
+            coluna('Preço', 'preco'),
+            coluna('Dano', 'dano'),
+            coluna('Crítico', 'critico'),
+            coluna('Alcance', 'alcance'),
+            coluna('Tipo', 'tipo'),
+            coluna('Espaços', 'espacos'),
+            coluna('Referência', 'referencia'),
         ],
-        items: computed(() => {
-            const data = armas.value.data || [];
-            const searchTerm = search.armas.toUpperCase();
-            return data
-                .slice()
-                .sort((a, b) => a.nome.localeCompare(b.nome))
-                .filter(item => {
-                    if (!searchTerm) return true;
-                    return [
-                        item.nome,
-                        item.proposito,
-                        item.empunhadura,
-                        item.preco,
-                        item.dano,
-                        item.critico,
-                        item.alcance,
-                        item.tipo,
-                        item.espacos,
-                        item.referencia,
-                        item.descricao
-                    ].some(value =>
-                        globalStore.normalizeString(value).includes(globalStore.normalizeString(searchTerm)));
-                });
-        })
-    },
-    {
+        fonte: () => itens.armas?.data,
+        campos: ['nome', 'proposito', 'empunhadura', 'preco', 'dano', 'critico', 'alcance', 'tipo', 'espacos', 'referencia', 'descricao'],
+    }),
+    criarTabela({
         nome: 'armaduras_escudos',
         title: 'Armaduras e Escudos',
         icon: 'mdi-shield-half-full',
         headers: [
-            { title: '', key: 'data-table-expand'},
-            { title: 'Nome', key: 'nome', align: 'start' },
-            { title: 'Preço', key: 'preco', align: 'start' },
-            { title: 'Bônus', key: 'bonus', align: 'start' },
-            { title: 'Penalidade', key: 'penalidade', align: 'start' },
-            { title: 'Espaços', key: 'espacos', align: 'start' },
-            { title: 'Referência', key: 'referencia', align: 'start' }
+            coluna('Nome', 'nome'),
+            coluna('Preço', 'preco'),
+            coluna('Bônus', 'bonus'),
+            coluna('Penalidade', 'penalidade'),
+            coluna('Espaços', 'espacos'),
+            coluna('Referência', 'referencia'),
         ],
-        items: computed(() => {
-            const data = armaduras_escudos.value.data || [];
-            const searchTerm = search.armaduras_escudos.toUpperCase();
-            return data
-                .slice()
-                .sort((a, b) => a.nome.localeCompare(b.nome))
-                .filter(item => {
-                    if (!searchTerm) return true;
-                    return [
-                        item.nome,
-                        item.preco,
-                        item.bonus,
-                        item.penalidade,
-                        item.espacos,
-                        item.referencia,
-                        item.descricao
-                    ].some(value =>
-                        globalStore.normalizeString(value).includes(globalStore.normalizeString(searchTerm)));
-                });
-        })
-    },
-    {
+        fonte: () => itens.armaduras_escudos?.data,
+        campos: ['nome', 'preco', 'bonus', 'penalidade', 'espacos', 'referencia', 'descricao'],
+    }),
+    criarTabela({
         nome: 'itens_gerais',
         title: 'Itens Gerais',
         icon: 'mdi-sack',
+        headers: [coluna('Nome', 'nome'), coluna('Preço', 'preco'), coluna('Espaços', 'espacos'), coluna('Referência', 'referencia')],
+        fonte: () => itens.itens_gerais?.data,
+        campos: ['nome', 'preco', 'espacos', 'referencia', 'descricao'],
+    }),
+    criarTabela({
+        nome: 'melhorias',
+        title: 'Melhorias',
+        icon: 'mdi-hammer-screwdriver',
+        headers: [coluna('Nome', 'nome'), coluna('Efeito', 'efeito'), coluna('Referência', 'referencia')],
+        fonte: () => itens.itens_superiores?.melhorias,
+    }),
+    criarTabela({
+        nome: 'material_especial',
+        title: 'Materiais Especiais',
+        icon: 'mdi-diamond-stone',
         headers: [
-            { title: '', key: 'data-table-expand'},
-            { title: 'Nome', key: 'nome', align: 'start' },
-            { title: 'Preço', key: 'preco', align: 'start' },
-            { title: 'Espaços', key: 'espacos', align: 'start' },
-            { title: 'Referência', key: 'referencia', align: 'start' }
+            coluna('Nome', 'nome'),
+            coluna('Arma', 'arma'),
+            coluna('Armadura e Escudo', 'armadura_escudo'),
+            coluna('Esotérico', 'esoterico'),
+            coluna('Referência', 'referencia'),
         ],
-        items: computed(() => {
-            const data = itens_gerais.value.data || [];
-            const searchTerm = search.itens_gerais.toUpperCase();
-            return data
-                .slice()
-                .sort((a, b) => a.nome.localeCompare(b.nome))
-                .filter(item => {
-                    if (!searchTerm) return true;
-                    return [
-                        item.nome,
-                        item.preco,
-                        item.espacos,
-                        item.referencia,
-                        item.descricao
-                    ].some(value =>
-                        globalStore.normalizeString(value).includes(globalStore.normalizeString(searchTerm)));
-                });
-        })
-    }
-]);
-
-const headersMelhorias = [
-    { title: '', key: 'data-table-expand'},
-    { title: 'Nome', key: 'nome', align: 'start' },
-    { title: 'Efeito', key: 'efeito', align: 'start' },
-    { title: 'Referência', key: 'referencia', align: 'start' }
+        fonte: () => itens.itens_superiores?.material_especial,
+    }),
+    criarTabela({
+        nome: 'encantos',
+        title: 'Encantos',
+        icon: 'mdi-star-four-points',
+        headers: [coluna('Nome', 'nome'), coluna('Referência', 'referencia')],
+        fonte: () => encantosMagicos.value,
+        campos: ['nome', 'tipo', 'efeito', 'preco', 'referencia'],
+        ordenar: false,
+    }),
+    criarTabela({
+        nome: 'itens_magicos',
+        title: 'Itens Mágicos',
+        icon: 'mdi-crystal-ball',
+        headers: [coluna('Nome', 'nome'), coluna('Categoria', 'categoria'), coluna('Preço', 'preco'), coluna('Referência', 'referencia')],
+        fonte: () => especificosMagicos.value,
+        campos: ['nome', 'tipo', 'descricao', 'preco', 'referencia'],
+        ordenar: false,
+    }),
 ];
+tabelas.forEach((t) => (search[t.nome] = ''));
 
-const headersMaterialEspecial = [
-    { title: '', key: 'data-table-expand'},
-    { title: 'Nome', key: 'nome', align: 'start' },
-    { title: 'Arma', key: 'arma', align: 'start' },
-    { title: 'Armadura e Escudo', key: 'armadura_escudo', align: 'start' },
-    { title: 'Esotérico', key: 'esoterico', align: 'start' },
-    { title: 'Referência', key: 'referencia', align: 'start' }
-];
+const tabelaAtual = computed(() => tabelas.find((t) => t.nome === selecionada.value) || tabelas[0]);
 
-const encantosMagicos = computed(() => {
-    const categorias = ['armas', 'armaduras_escudos', 'acessorios', 'esotericos'];
-    let todos = [];
-    categorias.forEach(cat => {
-        const encantos = itens_magicos.value[cat]?.encantos || [];
-        todos.push(...encantos);
-    });
-    return todos;
-});
-
-const especificosMagicos = computed(() => {
-    const categorias = ['armas', 'armaduras_escudos', 'acessorios', 'esotericos'];
-    let todos = [];
-    categorias.forEach(cat => {
-        const especificos = itens_magicos.value[cat]?.especificos || itens_magicos.value[cat]?.especificas || [];
-        todos.push(...especificos);
-    });
-    return todos;
-});
-
-
-function criarTabela(nome, titulo, icone, headers, dataSourceRef, searchKey) {
-    return {
-        nome,
-        title: titulo,
-        icon: icone,
-        headers,
-        items: computed(() => {
-            const data = dataSourceRef || [];
-            const searchTerm = search[searchKey]?.toUpperCase() || '';
-            return data
-                .slice()
-                .sort((a, b) => a.nome.localeCompare(b.nome))
-                .filter(item => {
-                    if (!searchTerm) return true;
-                    return Object.values(item).some(value =>
-                        globalStore.normalizeString(value).includes(globalStore.normalizeString(searchTerm))
-                    );
-                });
-        })
-    };
-}
+const headersHabilidades = [coluna('Nome', 'nome'), coluna('Descrição', 'descricao'), coluna('Referência', 'referencia')];
 
 onMounted(async () => {
     const data = await getData(import.meta.env.VITE_ITENS_API_URL);
-    Object.assign(itens, data);
-
-    tabelas.push(
-        criarTabela('melhorias', 'Melhorias', 'mdi-hammer-screwdriver', headersMelhorias, itens_superiores.value.melhorias, 'melhorias'),
-        criarTabela('material_especial', 'Materiais Especiais', 'mdi-diamond-stone', headersMaterialEspecial, itens_superiores.value.material_especial, 'material_especial'),
-        {
-            nome: 'encantos',
-            title: 'Encantos',
-            icon: 'mdi-star-four-points',
-            headers: [
-                { title: '', key: 'data-table-expand' },
-                { title: 'Nome', key: 'nome', align: 'start' },
-                { title: 'Referência', key: 'referencia', align: 'start' }
-            ],
-            items: computed(() => {
-                const searchTerm = search.encantos?.toUpperCase() || '';
-                return encantosMagicos.value.filter(item =>
-                    !searchTerm ||
-                    [item.nome, item.tipo, item.efeito, item.preco, item.referencia]
-                        .some(value => globalStore.normalizeString(value).includes(globalStore.normalizeString(searchTerm)))
-                );
-            })
-        },
-        {
-            nome: 'itens_magicos',
-            title: 'Itens Mágicos',
-            icon: 'mdi-crystal-ball',
-            headers: [
-                { title: '', key: 'data-table-expand' },
-                { title: 'Nome', key: 'nome', align: 'start' },
-                { title: 'Categoria', key: 'categoria', align: 'start' },
-                { title: 'Preço', key: 'preco', align: 'start' },
-                { title: 'Referência', key: 'referencia', align: 'start' }
-            ],
-            items: computed(() => {
-                const searchTerm = search.itens_magicos?.toUpperCase() || '';
-                return especificosMagicos.value.filter(item =>
-                    !searchTerm ||
-                    [item.nome, item.tipo, item.descricao, item.preco, item.referencia]
-                        .some(value => globalStore.normalizeString(value).includes(globalStore.normalizeString(searchTerm)))
-                );
-            })
-        }
-    );
-
-    currentTable.value = tabelas[0]
-})
+    if (data) Object.assign(itens, data);
+    carregando.value = false;
+});
 </script>
 
 <template>
-    <v-container fluid :width="mdAndUp ? '90%' : '100%'" class="d-flex flex-column justify-center align-center">
-            <v-radio-group inline v-model="radio" class="center">
-                <v-radio v-for="tabela in tabelas" 
+    <div>
+        <PageBanner titulo="Itens" subtitulo="Armas, armaduras, equipamento geral e itens mágicos" />
+
+        <section class="pagina">
+            <v-chip-group
+                v-model="selecionada"
+                mandatory
+                show-arrows
+                selected-class="chip-ativo"
+                class="seletor-tabela"
+            >
+                <v-chip
+                    v-for="tabela in tabelas"
                     :key="tabela.nome"
-                    :label="tabela.title"
-                    :value="tabela.nome"                
+                    :value="tabela.nome"
                     :prepend-icon="tabela.icon"
-                    class="font-tormenta" 
-                    style="color: #ce2a28;"
-                    @click="currentTable = tabela"
-                ></v-radio>
-            </v-radio-group>
-            <template v-if="currentTable">
-                <DataTableItens 
-                    :titulo="currentTable.title" 
-                    :headers="currentTable.headers" 
-                    :items="currentTable.items" 
-                    :search="search[currentTable.nome]" 
-                    @update:search="search[currentTable.nome] = $event" />
-            </template>
-            <div v-if="currentTable?.title == 'Armas'" style="width: 100%;">
-                <v-row no-gutters style="width: 100%;">
-                    <v-card class="mt-4" width="100%" flat>
-                        <v-expansion-panels multiple>
-                            <v-expansion-panel>
-                                <v-expansion-panel-title class="font-tormenta text-h5" style="text-align: center; color: #ce2a28;">
-                                    Tabela Dano de Armas
-                                </v-expansion-panel-title>
-                                <v-expansion-panel-text>
-                                    <div v-html="armas?.tabela_dano_armas"></div>
-                                </v-expansion-panel-text>
-                            </v-expansion-panel>
-                            <v-expansion-panel>
-                                <v-expansion-panel-title class="font-tormenta text-h5" style="text-align: center; color: #ce2a28;">
-                                    Habilidades de Armas
-                                </v-expansion-panel-title>
-                                <v-expansion-panel-text>
-                                    <v-data-table :items="armas?.habilidades" :headers="[
-                                        { title: 'Nome', key: 'nome', align: 'start' },
-                                        { title: 'Descrição', key: 'descricao', align: 'start' },
-                                        { title: 'Referência', key: 'referencia', align: 'start' }
-                                    ]" item-value="nome" :items-per-page="-1" hide-default-footer fixed-header
-                                    >
-                                        <template v-slot:item.descricao="{ item }">
-                                            <span v-html="item.descricao"></span>
-                                        </template>
-                                    </v-data-table>
-                                </v-expansion-panel-text>
-                            </v-expansion-panel>
-                        </v-expansion-panels>
-                    </v-card>
-                </v-row>
-            </div>
-    </v-container>
+                    variant="outlined"
+                    size="large"
+                    class="font-tormenta-xs"
+                >
+                    {{ tabela.title }}
+                </v-chip>
+            </v-chip-group>
+
+            <v-progress-linear v-if="carregando" indeterminate color="tormentaText" class="mb-4" />
+
+            <DataTableItens
+                :titulo="tabelaAtual.title"
+                :headers="tabelaAtual.headers"
+                :items="tabelaAtual.items.value"
+                :search="search[tabelaAtual.nome]"
+                @update:search="search[tabelaAtual.nome] = $event"
+            />
+
+            <v-expansion-panels v-if="tabelaAtual.nome === 'armas'" multiple class="mt-4">
+                <v-expansion-panel>
+                    <v-expansion-panel-title class="font-tormenta-sm texto-vermelho">
+                        Tabela Dano de Armas
+                    </v-expansion-panel-title>
+                    <v-expansion-panel-text>
+                        <div class="livro" v-html="itens.armas?.tabela_dano_armas" />
+                    </v-expansion-panel-text>
+                </v-expansion-panel>
+                <v-expansion-panel>
+                    <v-expansion-panel-title class="font-tormenta-sm texto-vermelho">
+                        Habilidades de Armas
+                    </v-expansion-panel-title>
+                    <v-expansion-panel-text>
+                        <v-data-table
+                            :items="itens.armas?.habilidades || []"
+                            :headers="headersHabilidades"
+                            item-value="nome"
+                            :items-per-page="-1"
+                            hide-default-footer
+                            fixed-header
+                        >
+                            <template #item.descricao="{ item }">
+                                <span class="livro" v-html="item.descricao" />
+                            </template>
+                        </v-data-table>
+                    </v-expansion-panel-text>
+                </v-expansion-panel>
+            </v-expansion-panels>
+        </section>
+    </div>
 </template>
+
 <style scoped>
-.center >>> .v-selection-control-group--inline {
+.seletor-tabela {
+    margin-bottom: 12px;
+}
+.seletor-tabela :deep(.v-slide-group__content) {
     justify-content: center;
+}
+.seletor-tabela :deep(.chip-ativo) {
+    color: rgb(var(--v-theme-on-tormentaText));
+    background: rgb(var(--v-theme-tormentaText));
+    border-color: rgb(var(--v-theme-tormentaText));
+}
+.seletor-tabela :deep(.chip-ativo .v-chip__overlay) {
+    opacity: 0;
 }
 </style>

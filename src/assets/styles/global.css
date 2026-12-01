@@ -1,25 +1,321 @@
 @font-face {
     font-family: 'Tormenta20';
     src: url('../fonts/Tormenta20x.ttf') format('truetype');
+    font-display: swap;
 }
 
-.font-tormenta-xs {
-    font-family: 'Tormenta20';
-    font-size: 1rem;
-    word-spacing: -0.4ch;
+/* ---------- tokens que o Vuetify não cobre ---------- */
+:root {
+    --fonte-livro: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+    --fonte-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --raio: 10px;
+    --conteudo-max: 1240px;
 }
-.font-tormenta-sm {
-    font-family: 'Tormenta20';
-    font-size: 1.2rem;
-    word-spacing: -0.4ch;
+
+.v-theme--dark {
+    --banner-fundo: #5c1111;
+    --banner-brilho: rgba(249, 217, 122, 0.35);
+    --sombra-carta: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.28);
+    --sombra-carta-hover: 0 2px 4px rgba(0, 0, 0, 0.55), 0 12px 28px rgba(0, 0, 0, 0.4);
+    --destaque-busca: #f9d97a;
+    --destaque-busca-texto: #2b1d1a;
 }
-.font-tormenta {
-    font-family: 'Tormenta20';
-    font-size: 1.5rem;
-    word-spacing: -0.4ch;
+
+.v-theme--light {
+    --banner-fundo: #7d1616;
+    --banner-brilho: rgba(249, 217, 122, 0.5);
+    --sombra-carta: 0 1px 2px rgba(60, 30, 20, 0.12), 0 4px 14px rgba(60, 30, 20, 0.08);
+    --sombra-carta-hover: 0 2px 4px rgba(60, 30, 20, 0.16), 0 10px 24px rgba(60, 30, 20, 0.16);
+    --destaque-busca: #f9d97a;
+    --destaque-busca-texto: #2b1d1a;
 }
+
+/* Antes do Vue montar (e atrás do app) o fundo já acompanha o tema salvo. */
+html {
+    background-color: #161314;
+    color-scheme: dark;
+}
+html[data-tema='light'] {
+    background-color: #f3f0ec;
+    color-scheme: light;
+}
+
+.v-application {
+    font-family: var(--fonte-ui);
+}
+/* as classes de tipografia do Vuetify fixam "Roboto" (que não é mais baixada):
+   mantém a mesma fonte de interface em todo lugar */
+.v-application :is(.text-h1, .text-h2, .text-h3, .text-h4, .text-h5, .text-h6, .text-subtitle-1, .text-subtitle-2, .text-body-1, .text-body-2, .text-button, .text-caption, .text-overline) {
+    font-family: var(--fonte-ui) !important;
+}
+
+/* ---------- tipografia ---------- */
+.font-tormenta-xs,
+.font-tormenta-sm,
+.font-tormenta,
 .font-tormenta-lg {
-    font-family: 'Tormenta20';
-    font-size: 2rem;
+    font-family: 'Tormenta20', var(--fonte-ui);
     word-spacing: -0.4ch;
+    line-height: 1.15;
+}
+.font-tormenta-xs { font-size: 1rem; }
+.font-tormenta-sm { font-size: 1.2rem; }
+.font-tormenta { font-size: 1.5rem; }
+.font-tormenta-lg { font-size: 2rem; }
+
+/* texto de leitura, como o corpo do livro */
+.livro {
+    font-family: var(--fonte-livro) !important;
+    font-size: 1.02rem;
+    line-height: 1.62;
+}
+.livro p { margin: 0 0 0.7em; }
+.livro p:last-child { margin-bottom: 0; }
+p.livro { margin: 0 0 0.6em; }
+.livro-justificado { text-align: justify; }
+
+/* rótulos em versalete vermelho: "Execução:", "Truque." ... */
+.rotulo {
+    font-family: var(--fonte-livro);
+    font-variant: small-caps;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: rgb(var(--v-theme-tormentaText));
+}
+
+.texto-vermelho { color: rgb(var(--v-theme-tormentaText)); }
+.texto-subtitulo { color: rgb(var(--v-theme-subtitulo)); }
+
+.subtitulo-livro {
+    font-family: var(--fonte-livro);
+    font-variant: small-caps;
+    letter-spacing: 0.06em;
+    color: rgb(var(--v-theme-subtitulo));
+}
+
+/* ---------- layout ---------- */
+.pagina {
+    width: 100%;
+    max-width: var(--conteudo-max);
+    margin-inline: auto;
+    padding: 16px 16px 48px;
+}
+
+.grade-cartas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    gap: 14px;
+}
+
+/* Cartas fora da tela não custam layout nem pintura: ajuda muito no "Tudo". */
+.grade-cartas > .carta {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 150px;
+}
+
+/* ---------- carta (magia / poder) ---------- */
+.carta {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px 14px 18px;
+    text-align: left;
+    cursor: pointer;
+    color: rgb(var(--v-theme-on-surface));
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    border-radius: var(--raio);
+    box-shadow: var(--sombra-carta);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.carta::before {
+    content: '';
+    position: absolute;
+    inset: 10px auto 10px 0;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--destaque-busca);
+    opacity: 0.85;
+}
+.carta:hover,
+.carta:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: var(--sombra-carta-hover);
+    border-color: rgb(var(--v-theme-tormentaText));
+    outline: none;
+}
+.carta:focus-visible {
+    outline: 2px solid rgb(var(--v-theme-tormentaText));
+    outline-offset: 2px;
+}
+
+.carta__nome {
+    color: rgb(var(--v-theme-tormentaText));
+    font-family: 'Tormenta20', var(--fonte-ui);
+    font-size: 1.4rem;
+    line-height: 1.1;
+    word-spacing: -0.4ch;
+    overflow-wrap: anywhere;
+    -webkit-text-stroke: 0.3px var(--v-theme-subtitulo);
+}
+.carta__meta {
+    font-family: var(--fonte-livro);
+    font-size: 0.82rem;
+    color: rgb(var(--v-theme-subtitulo));
+}
+.carta__rodape {
+    margin-top: auto;
+    padding-top: 6px;
+    font-family: var(--fonte-livro);
+    font-size: 0.85rem;
+    color: rgb(var(--v-theme-subtitulo));
+}
+
+/* custo em PM */
+.custo-pm {
+    flex: none;
+    font-family: 'Tormenta20', var(--fonte-ui);
+    font-size: 1.15rem;
+    color: rgb(var(--v-theme-tormentaText));
+    white-space: nowrap;
+}
+
+/* etiquetas (tags de poder, escola...) */
+.etiqueta {
+    display: inline-block;
+    padding: 1px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.55;
+    letter-spacing: 0.02em;
+    color: white;
+    border: 1px solid rgb(var(--v-theme-tormentaText));
+    background: transparent;
+}
+.etiqueta--cheia {
+    color: rgb(var(--v-theme-on-tormentaText));
+    background: rgb(var(--v-theme-tormentaText));
+}
+
+/* ---------- buscas ---------- */
+.barra-busca {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.grade-filtros {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+
+.contagem {
+    margin: 4px 0 14px;
+    text-align: center;
+    color: rgb(var(--v-theme-tormentaText));
+    font-family: 'Tormenta20', var(--fonte-ui);
+    font-size: 1.25rem;
+    letter-spacing: 0.02em;
+}
+
+.v-expansion-panel {
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+/* ---------- realce de busca no texto ---------- */
+mark {
+    background: var(--destaque-busca);
+    color: var(--destaque-busca-texto);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+/* ---------- tabelas dentro do conteúdo vindo da API ---------- */
+.livro table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.6em 0;
+    font-size: 0.92rem;
+}
+.livro th,
+.livro td {
+    padding: 4px 8px;
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    text-align: left;
+}
+.livro th {
+    background: rgba(var(--v-theme-tormentaText), 0.12);
+    font-variant: small-caps;
+}
+
+/* ---------- barras de rolagem ---------- */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--v-theme-tormentaText), 0.55) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .carta { transition: none; }
+    .carta:hover { transform: none; }
+}
+
+/* sem transição entre abas, o corte de overflow só atrapalharia o position: sticky */
+.v-tabs-window {
+    overflow: visible;
+}
+
+/* ---------- lista + coluna de leitura (desktop) ---------- */
+.layout-leitura {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+.layout-leitura--aberto {
+    grid-template-columns: minmax(0, 1fr) 390px;
+}
+.layout-leitura__lista {
+    min-width: 0;
+}
+.carta--ativa,
+.carta--ativa:hover {
+    border-color: rgb(var(--v-theme-tormentaText));
+    box-shadow: 0 0 0 1px rgb(var(--v-theme-tormentaText)), var(--sombra-carta-hover);
+}
+.painel .leitura-titulo {
+    font-size: 1.9rem;
+}
+.painel .livro {
+    font-size: 0.98rem;
+}
+
+/* ---------- diálogos de leitura ---------- */
+.leitura-titulo {
+    margin: 0 0 4px;
+    text-align: center;
+    color: rgb(var(--v-theme-tormentaText));
+    font-family: 'Tormenta20', var(--fonte-ui);
+    font-weight: 400;
+    font-size: clamp(1.8rem, 5vw, 2.4rem);
+    line-height: 1.1;
+    word-spacing: -0.4ch;
+    overflow-wrap: anywhere;
+}
+
+/* filete vermelho que separa as partes do texto, como no livro */
+.ornamento {
+    height: 3px;
+    margin: 16px 0;
+    border: 0;
+    border-radius: 3px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgb(var(--v-theme-tormentaText)) 12%,
+        rgb(var(--v-theme-tormentaText)) 88%,
+        transparent
+    );
+    opacity: 0.75;
 }

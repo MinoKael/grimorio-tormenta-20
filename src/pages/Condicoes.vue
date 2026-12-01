@@ -1,39 +1,72 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { getData } from '../plugins/global.js';
-import { useDisplay } from 'vuetify';
-const { mdAndUp } = useDisplay();
+import PageBanner from '../components/PageBanner.vue';
 
 const condicoes = ref([]);
+const carregando = ref(true);
 
 onMounted(async () => {
-  condicoes.value = await getData(import.meta.env.VITE_CONDICOES_API_URL);
+    condicoes.value = (await getData(import.meta.env.VITE_CONDICOES_API_URL)) || [];
+    carregando.value = false;
 });
 </script>
+
 <template>
-    <v-container fluid :width="mdAndUp ? '1200' : '90%'">
-        <v-card-title class="text-center font-tormenta condicoes-title">
-            A menos que especificado o contrário, as condições terminam no fim da cena.
-        </v-card-title>
-        <div class="d-flex flex-wrap justify-center pt-1">
-            <v-card v-for="condicao in condicoes" :key="condicao.id" class="ma-2 pa-2" :width="mdAndUp ? '300' : '100%'">
-                <v-card-title class="text-tormentaText text-wrap font-tormenta">
-                    {{ condicao.nome }}
-                </v-card-title>
-                <v-card-text class="pb-2">
-                    <p class="text-body-1" v-html="condicao.descricao"></p>
-                </v-card-text>
-            </v-card>
-        </div>
-  </v-container>
+    <div>
+        <PageBanner titulo="Condições" />
+
+        <section class="pagina">
+            <p class="aviso-condicoes livro text-center">
+                A menos que especificado o contrário, as condições terminam no fim da cena.
+            </p>
+
+            <v-progress-linear v-if="carregando" indeterminate color="tormentaText" />
+            <v-alert v-else-if="!condicoes.length" type="warning" variant="tonal">
+                Não foi possível carregar as condições.
+            </v-alert>
+
+            <!-- verbetes em colunas, no formato do livro: "Termo. texto" -->
+            <div v-else class="verbetes">
+                <article v-for="condicao in condicoes" :key="condicao.id" class="verbete">
+                    <h3 class="verbete__nome">{{ condicao.nome }}.</h3>
+                    <div class="livro livro-justificado" v-html="condicao.descricao" />
+                    <hr class="ornamento verbete__separador" />
+                </article>
+            </div>
+        </section>
+    </div>
 </template>
+
 <style scoped>
-.condicoes-title {
-    color: #ce2a28;
-    text-shadow: 0 2px 8px #000a;
-    letter-spacing: 1px;
-    word-break: break-word;
-    text-wrap: balance;
-    font-size: 1.2rem;
+.aviso-condicoes {
+    margin: 0 auto 20px;
+    max-width: 60ch;
+    font-style: italic;
+    color: rgb(var(--v-theme-subtitulo));
+}
+.verbetes {
+    column-width: 340px;
+    column-gap: 36px;
+    column-rule: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.verbete {
+    break-inside: avoid;
+    margin-bottom: 4px;
+}
+.verbete__separador {
+    margin: 16px 0 14px;
+}
+.verbete:last-child .verbete__separador {
+    display: none;
+}
+.verbete__nome {
+    margin: 0 0 2px;
+    font-family: var(--fonte-livro);
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-variant: small-caps;
+    letter-spacing: 0.05em;
+    color: rgb(var(--v-theme-tormentaText));
 }
 </style>
