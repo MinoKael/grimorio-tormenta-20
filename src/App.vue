@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, defineAsyncComponent } from 'vue';
+import { onMounted, defineAsyncComponent, computed } from 'vue';
 import { useDisplay } from 'vuetify';
 import Footer from './components/Footer.vue';
 import ThemeToggle from './components/ThemeToggle.vue';
@@ -29,7 +29,8 @@ const ABAS = [
 const filtrosMagiasStore = useFiltrosMagiasStore();
 const filtroPoderesStore = useFiltroPoderesStore();
 const globalStore = useGlobalStore();
-const { smAndUp } = useDisplay();
+const { smAndUp, lgAndUp } = useDisplay();
+const slotDasAbas = computed(() => (lgAndUp.value ? 'default' : 'extension'));
 
 // Magias e Poderes dependem da API; as demais abas não, então nunca ficam presas a ela.
 const FONTES = {
@@ -59,28 +60,36 @@ onMounted(() => {
 
 <template>
     <v-app>
-        <v-app-bar flat class="topo" :height="56">
-            <v-app-bar-title class="topo__titulo">Grimório Tormenta 20</v-app-bar-title>
-            <v-tabs
-                :model-value="globalStore.currentTab"
-                align-tabs="center"
-                color="white"
-                slider-color="ouro"
-                show-arrows
-                class="topo__tabs"
-                @update:model-value="globalStore.setCurrentTab"
-            >
-                <v-tab
-                    v-for="aba in ABAS"
-                    :key="aba.id"
-                    :value="aba.id"
-                    :prepend-icon="smAndUp ? aba.icone : undefined"
-                    :aria-label="aba.nome"
-                    @click="incluirEvento(aba.evento || aba.nome)"
+        <v-app-bar flat class="topo" :height="56" :extension-height="48">
+            <template #title>
+                <span class="topo__titulo">
+                    {{ smAndUp ? 'Grimório Tormenta 20' : 'Grimório T20' }}
+                </span>
+            </template>
+
+            <template #[slotDasAbas]>
+                <v-tabs
+                    :model-value="globalStore.currentTab"
+                    :align-tabs="lgAndUp ? 'center' : 'start'"
+                    color="white"
+                    slider-color="ouro"
+                    show-arrows
+                    class="topo__tabs"
+                    @update:model-value="globalStore.setCurrentTab"
                 >
-                    {{ aba.nome }}
-                </v-tab>
-            </v-tabs>
+                    <v-tab
+                        v-for="aba in ABAS"
+                        :key="aba.id"
+                        :value="aba.id"
+                        :prepend-icon="smAndUp ? aba.icone : undefined"
+                        :aria-label="aba.nome"
+                        @click="incluirEvento(aba.evento || aba.nome)"
+                    >
+                        {{ aba.nome }}
+                    </v-tab>
+                </v-tabs>
+            </template>
+
             <template #append>
                 <ThemeToggle />
             </template>
@@ -134,16 +143,22 @@ onMounted(() => {
 .estado {
     min-height: 60vh;
 }
+.topo :deep(.v-toolbar-title) {
+    flex: 0 1 auto; /* o título não disputa espaço com as abas */
+    min-width: 0;
+}
 .topo__titulo {
+    display: block;
     font-family: 'Tormenta20', var(--fonte-ui);
     word-spacing: -0.4ch;
     text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .topo__tabs {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    width: auto;
-    max-width: 60%; /* evita sobrepor título e toggle */
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
 }
 </style>
