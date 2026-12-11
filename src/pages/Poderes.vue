@@ -120,9 +120,3 @@ function abrir(posicaoNaPagina) {
         </div>
     </div>
 </template>
-
-<style scoped>
-.grade-filtros--larga {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-}
-</style>

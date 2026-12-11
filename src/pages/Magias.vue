@@ -36,15 +36,26 @@ function abrir(posicaoNaPagina) {
         <div class="pagina layout-leitura" :class="{ 'layout-leitura--aberto': leituraLateral }">
         <section class="layout-leitura__lista">
             <div class="barra-busca">
-                <v-text-field
-                    v-model="filtros.filtroPesquisa.nome"
-                    label="Magia"
-                    placeholder="Bola de Fogo..."
-                    prepend-inner-icon="mdi-magnify"
-                    clearable
-                    hide-details
-                    @update:model-value="filtros.filtrarComAtraso"
-                />
+                <div class="grade-filtros grade-filtros--larga">
+                    <v-text-field
+                        v-model="filtros.filtroPesquisa.nome"
+                        label="Magia"
+                        placeholder="Bola de Fogo..."
+                        prepend-inner-icon="mdi-magnify"
+                        clearable
+                        hide-details
+                        @update:model-value="filtros.filtrarComAtraso"
+                    />
+                    <v-text-field
+                        v-model="filtros.filtroPesquisa.texto"
+                        label="Procurar no texto"
+                        placeholder="Dano de fogo..."
+                        prepend-inner-icon="mdi-text-search"
+                        clearable
+                        hide-details
+                        @update:model-value="filtros.filtrarComAtraso"
+                    />
+                </div>
                 <v-select
                     v-model="filtros.filtroPesquisa.referencia"
                     :items="filtros.filtroOpcoes.Referência"

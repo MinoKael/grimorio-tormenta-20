@@ -3,7 +3,7 @@ import { ref, onMounted, reactive, computed, shallowReactive } from 'vue';
 import { getData } from '../plugins/global.js';
 import DataTableItens from '../components/DataTableItens.vue';
 import PageBanner from '../components/PageBanner.vue';
-import { normalizeString } from '../utils/texto';
+import { debounce, limparHtml, normalizeString } from '../utils/texto';
 
 const itens = shallowReactive({
     armas: { data: [] },
@@ -15,6 +15,8 @@ const itens = shallowReactive({
 const carregando = ref(true);
 
 const search = reactive({});
+const searchTexto = reactive({});
+const filtrosAplicados = reactive({});
 const selecionada = ref('armas');
 
 const CATEGORIAS_MAGICAS = ['armas', 'armaduras_escudos', 'acessorios', 'esotericos'];
@@ -32,27 +34,72 @@ const coluna = (title, key) => ({ title, key, align: 'start' });
 const expandir = { title: '', key: 'data-table-expand' };
 
 /**
- * Cada tabela guarda as linhas já ordenadas e com o texto de busca
- * normalizado (calculado uma vez, quando os dados chegam). Digitar só filtra.
+ * Cada tabela guarda as linhas já ordenadas e com o texto das colunas e da
+ * descrição normalizados separadamente (calculado uma vez, quando os dados
+ * chegam). Cada categoria mantém seus próprios termos de busca.
  */
-function criarTabela({ nome, title, icon, headers, fonte, campos, ordenar = true }) {
+function criarTabela({ nome, title, icon, headers, fonte, campos, camposTexto = ['descricao'], ordenar = true }) {
     const linhas = computed(() => {
         const origem = [...(fonte() || [])];
         if (ordenar) origem.sort((a, b) => a.nome.localeCompare(b.nome));
         return origem.map((item) => ({
             item,
-            texto: (campos ? campos.map((c) => item[c]) : Object.values(item))
-                .map(normalizeString)
+            textoColunas: (campos ? campos.map((c) => item[c]) : Object.values(item))
+                .map((v) => normalizeString(limparHtml(v)))
+                .join('\u0001'),
+            textoDescricao: camposTexto
+                .map((c) => normalizeString(limparHtml(item[c])))
                 .join('\u0001'),
         }));
     });
+
+    const aplicar = debounce(() => {
+        filtrosAplicados[nome] = {
+            geral: search[nome] || '',
+            texto: searchTexto[nome] || '',
+        };
+    }, 180);
+
+    const atualizarBusca = (valor) => {
+        search[nome] = valor ?? '';
+        aplicar();
+    };
+    const atualizarBuscaTexto = (valor) => {
+        searchTexto[nome] = valor ?? '';
+        aplicar();
+    };
+
     const items = computed(() => {
-        const termo = normalizeString(search[nome]);
-        return termo
-            ? linhas.value.filter((l) => l.texto.includes(termo)).map((l) => l.item)
-            : linhas.value.map((l) => l.item);
+        const termoGeral = normalizeString(filtrosAplicados[nome]?.geral);
+        const termoTexto = normalizeString(filtrosAplicados[nome]?.texto);
+        if (!termoGeral && !termoTexto) return linhas.value.map((l) => l.item);
+        return linhas.value
+            .filter((l) => {
+                if (termoGeral && !l.textoColunas.includes(termoGeral)) return false;
+                if (termoTexto && !l.textoDescricao.includes(termoTexto)) return false;
+                return true;
+            })
+            .map((l) => l.item);
     });
-    return { nome, title, icon, headers: [expandir, ...headers], items };
+
+    const textoDestaque = computed(() => filtrosAplicados[nome]?.texto || '');
+
+    return {
+        nome,
+        title,
+        icon,
+        headers: [expandir, ...headers],
+        items,
+        textoDestaque,
+        atualizarBusca,
+        atualizarBuscaTexto,
+        limparBusca: () => {
+            aplicar.cancel();
+            search[nome] = '';
+            searchTexto[nome] = '';
+            filtrosAplicados[nome] = { geral: '', texto: '' };
+        },
+    };
 }
 
 const tabelas = [
@@ -73,7 +120,7 @@ const tabelas = [
             coluna('Referência', 'referencia'),
         ],
         fonte: () => itens.armas?.data,
-        campos: ['nome', 'proposito', 'empunhadura', 'preco', 'dano', 'critico', 'alcance', 'tipo', 'espacos', 'referencia', 'descricao'],
+        campos: ['nome', 'proposito', 'empunhadura', 'preco', 'dano', 'critico', 'alcance', 'tipo', 'espacos', 'referencia', 'grupo'],
     }),
     criarTabela({
         nome: 'armaduras_escudos',
@@ -88,7 +135,7 @@ const tabelas = [
             coluna('Referência', 'referencia'),
         ],
         fonte: () => itens.armaduras_escudos?.data,
-        campos: ['nome', 'preco', 'bonus', 'penalidade', 'espacos', 'referencia', 'descricao'],
+        campos: ['nome', 'preco', 'bonus', 'penalidade', 'espacos', 'referencia', 'grupo'],
     }),
     criarTabela({
         nome: 'itens_gerais',
@@ -96,7 +143,7 @@ const tabelas = [
         icon: 'mdi-sack',
         headers: [coluna('Nome', 'nome'), coluna('Preço', 'preco'), coluna('Espaços', 'espacos'), coluna('Referência', 'referencia')],
         fonte: () => itens.itens_gerais?.data,
-        campos: ['nome', 'preco', 'espacos', 'referencia', 'descricao'],
+        campos: ['nome', 'preco', 'espacos', 'referencia', 'grupo'],
     }),
     criarTabela({
         nome: 'melhorias',
@@ -104,6 +151,8 @@ const tabelas = [
         icon: 'mdi-hammer-screwdriver',
         headers: [coluna('Nome', 'nome'), coluna('Efeito', 'efeito'), coluna('Referência', 'referencia')],
         fonte: () => itens.itens_superiores?.melhorias,
+        campos: ['nome', 'efeito', 'referencia', 'grupo'],
+        camposTexto: ['descricao', 'efeito'],
     }),
     criarTabela({
         nome: 'material_especial',
@@ -117,6 +166,8 @@ const tabelas = [
             coluna('Referência', 'referencia'),
         ],
         fonte: () => itens.itens_superiores?.material_especial,
+        campos: ['nome', 'arma', 'armadura_escudo', 'esoterico', 'referencia'],
+        camposTexto: ['descricao', 'arma', 'armadura_escudo', 'esoterico'],
     }),
     criarTabela({
         nome: 'encantos',
@@ -124,7 +175,8 @@ const tabelas = [
         icon: 'mdi-star-four-points',
         headers: [coluna('Nome', 'nome'), coluna('Referência', 'referencia')],
         fonte: () => encantosMagicos.value,
-        campos: ['nome', 'tipo', 'efeito', 'preco', 'referencia'],
+        campos: ['nome', 'tipo', 'efeito', 'preco', 'referencia', 'grupo'],
+        camposTexto: ['descricao', 'efeito'],
         ordenar: false,
     }),
     criarTabela({
@@ -133,11 +185,15 @@ const tabelas = [
         icon: 'mdi-crystal-ball',
         headers: [coluna('Nome', 'nome'), coluna('Categoria', 'categoria'), coluna('Preço', 'preco'), coluna('Referência', 'referencia')],
         fonte: () => especificosMagicos.value,
-        campos: ['nome', 'tipo', 'descricao', 'preco', 'referencia'],
+        campos: ['nome', 'categoria', 'tipo', 'preco', 'referencia', 'grupo'],
         ordenar: false,
     }),
 ];
-tabelas.forEach((t) => (search[t.nome] = ''));
+tabelas.forEach((t) => {
+    search[t.nome] = '';
+    searchTexto[t.nome] = '';
+    filtrosAplicados[t.nome] = { geral: '', texto: '' };
+});
 
 const tabelaAtual = computed(() => tabelas.find((t) => t.nome === selecionada.value) || tabelas[0]);
 
@@ -178,11 +234,16 @@ onMounted(async () => {
             <v-progress-linear v-if="carregando" indeterminate color="tormentaText" class="mb-4" />
 
             <DataTableItens
+                :categoria="tabelaAtual.nome"
                 :titulo="tabelaAtual.title"
                 :headers="tabelaAtual.headers"
                 :items="tabelaAtual.items.value"
                 :search="search[tabelaAtual.nome]"
-                @update:search="search[tabelaAtual.nome] = $event"
+                :search-texto="searchTexto[tabelaAtual.nome]"
+                :texto-destaque="tabelaAtual.textoDestaque.value"
+                @update:search="tabelaAtual.atualizarBusca"
+                @update:search-texto="tabelaAtual.atualizarBuscaTexto"
+                @limpar="tabelaAtual.limparBusca"
             />
 
             <v-expansion-panels v-if="tabelaAtual.nome === 'armas'" multiple class="mt-4">

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, shallowRef } from 'vue';
 import { getData } from '../plugins/global';
-import { debounce, normalizeString } from '../utils/texto';
+import { debounce, limparHtml, normalizeString } from '../utils/texto';
 
 const base = {
     nome: '',
@@ -284,7 +284,7 @@ export const useFiltroPoderesStore = defineStore('filtroPoderes', () => {
         const bruto = (await getData(import.meta.env.VITE_PODERES_API_URL)) || [];
         indice = bruto.map((poder) => ({
             nome: normalizeString(poder.nome),
-            texto: normalizeString(poder.texto),
+            texto: normalizeString(limparHtml(poder.texto)),
             referencia: normalizeString(poder.referencia),
         }));
         jsonPoderes.value = bruto;

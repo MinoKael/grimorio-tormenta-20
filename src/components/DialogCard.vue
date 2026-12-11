@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import DialogLeitura from './DialogLeitura.vue';
 import { useFiltrosMagiasStore } from '../stores/filtrosMagias';
-import { separarRotulo } from '../utils/texto';
+import { destacar, separarRotulo } from '../utils/texto';
 
 /** Diálogo único das magias: a página só informa qual índice abrir. */
 const aberto = defineModel({ type: Boolean, default: false });
@@ -27,7 +27,16 @@ const estatisticas = computed(() =>
         valor: magia.value[chave],
     }))
 );
-const aprimoramentos = computed(() => (magia.value?.aprimoramentos || []).map(separarRotulo));
+const textoComDestaque = computed(() =>
+    magia.value ? destacar(magia.value.texto, filtros.filtroPesquisa.texto) : ''
+);
+const aprimoramentos = computed(() =>
+    (magia.value?.aprimoramentos || []).map((linha) => {
+        const { rotulo, corpo } = separarRotulo(linha);
+        const html = rotulo ? `<span class="rotulo">${rotulo}</span>${corpo}` : corpo;
+        return destacar(html, filtros.filtroPesquisa.texto);
+    })
+);
 </script>
 
 <template>
@@ -47,14 +56,16 @@ const aprimoramentos = computed(() => (magia.value?.aprimoramentos || []).map(se
 
             <hr class="ornamento" />
 
-            <div class="livro livro-justificado text-pre-wrap" v-html="magia.texto" />
+            <div class="livro livro-justificado text-pre-wrap" v-html="textoComDestaque" />
 
             <template v-if="aprimoramentos.length">
                 <hr class="ornamento" />
-                <p v-for="(item, i) in aprimoramentos" :key="i" class="livro livro-justificado">
-                    <span v-if="item.rotulo" class="rotulo">{{ item.rotulo }}</span>
-                    <span v-html="item.corpo" />
-                </p>
+                <p
+                    v-for="(item, i) in aprimoramentos"
+                    :key="i"
+                    class="livro livro-justificado"
+                    v-html="item"
+                />
             </template>
         </template>
     </DialogLeitura>

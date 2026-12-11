@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, shallowRef } from 'vue';
 import { getData } from '../plugins/global';
-import { chaveOrdem, debounce, normalizeString } from '../utils/texto';
+import { chaveOrdem, debounce, limparHtml, normalizeString } from '../utils/texto';
 
 const base = {
     nome: '',
+    texto: '',
     tipo: [],
     circulo: [],
     escola: [],
@@ -87,7 +88,12 @@ export const useFiltrosMagiasStore = defineStore('filtrosMagias', () => {
             .map(({ magia }) => magia);
 
         indice = ordenadas.map((magia) => {
-            const linha = { nome: normalizeString(magia.nome), nulo: {} };
+            const linha = {
+                nome: normalizeString(magia.nome),
+                texto: normalizeString(limparHtml(magia.texto)),
+                aprimoramentos: (magia.aprimoramentos || []).map((a) => normalizeString(limparHtml(a))),
+                nulo: {},
+            };
             for (const [campo] of CAMPOS_LISTA) {
                 linha[campo] = normalizeString(magia[campo]);
                 linha.nulo[campo] = magia[campo] === null;
@@ -109,6 +115,7 @@ export const useFiltrosMagiasStore = defineStore('filtrosMagias', () => {
 
     function filterMagias() {
         const termoNome = normalizeString(filtroPesquisa.nome);
+        const termoTexto = normalizeString(filtroPesquisa.texto);
         const efeitoOk =
             filtroPesquisa.efeito.length === 0 ||
             (filtroPesquisa.efeito.length === 1 && filtroPesquisa.efeito[0] === 'Efeitos');
@@ -127,6 +134,13 @@ export const useFiltrosMagiasStore = defineStore('filtrosMagias', () => {
         for (let i = 0; i < origem.length; i++) {
             const linha = indice[i];
             if (termoNome && !linha.nome.includes(termoNome)) continue;
+            if (
+                termoTexto &&
+                !linha.texto.includes(termoTexto) &&
+                !linha.aprimoramentos.some((a) => a.includes(termoTexto))
+            ) {
+                continue;
+            }
             if (!efeitoOk) continue;
             if (efeitoExigeValor && linha.efeitoNulo) continue;
 
@@ -152,7 +166,7 @@ export const useFiltrosMagiasStore = defineStore('filtrosMagias', () => {
     const filtrosAtivos = computed(() => {
         let total = 0;
         for (const chave of Object.keys(base)) {
-            if (chave === 'nome') continue;
+            if (chave === 'nome' || chave === 'texto') continue;
             if (filtroPesquisa[chave]?.length) total++;
         }
         return total;

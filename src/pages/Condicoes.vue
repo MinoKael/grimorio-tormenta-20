@@ -1,13 +1,55 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { reactive, ref, shallowRef, onMounted } from 'vue';
 import { getData } from '../plugins/global.js';
 import PageBanner from '../components/PageBanner.vue';
+import { debounce, destacar, limparHtml, normalizeString } from '../utils/texto';
 
-const condicoes = ref([]);
+const condicoes = shallowRef([]);
+const condicoesFiltradas = shallowRef([]);
 const carregando = ref(true);
 
+const filtroPesquisa = reactive({
+    nome: '',
+    texto: '',
+});
+const textoDestaque = ref('');
+
+// textos já normalizados, na mesma ordem de condicoes (feito uma vez, no load)
+let indice = [];
+
+function filtrarCondicoes() {
+    const termoNome = normalizeString(filtroPesquisa.nome);
+    const termoTexto = normalizeString(filtroPesquisa.texto);
+
+    const origem = condicoes.value;
+    const resultado = [];
+    for (let i = 0; i < origem.length; i++) {
+        const linha = indice[i];
+        if (termoNome && !linha.nome.includes(termoNome)) continue;
+        if (termoTexto && !linha.texto.includes(termoTexto)) continue;
+        resultado.push(origem[i]);
+    }
+    condicoesFiltradas.value = resultado;
+    textoDestaque.value = filtroPesquisa.texto || '';
+}
+
+const filtrarComAtraso = debounce(filtrarCondicoes, 180);
+
+function resetFiltro() {
+    filtroPesquisa.nome = '';
+    filtroPesquisa.texto = '';
+    filtrarComAtraso.cancel();
+    filtrarCondicoes();
+}
+
 onMounted(async () => {
-    condicoes.value = (await getData(import.meta.env.VITE_CONDICOES_API_URL)) || [];
+    const bruto = (await getData(import.meta.env.VITE_CONDICOES_API_URL)) || [];
+    indice = bruto.map((condicao) => ({
+        nome: normalizeString(condicao.nome),
+        texto: normalizeString(limparHtml(condicao.descricao)),
+    }));
+    condicoes.value = bruto;
+    condicoesFiltradas.value = bruto;
     carregando.value = false;
 });
 </script>
@@ -21,19 +63,63 @@ onMounted(async () => {
                 A menos que especificado o contrário, as condições terminam no fim da cena.
             </p>
 
+            <div class="barra-busca">
+                <div class="grade-filtros grade-filtros--larga">
+                    <v-text-field
+                        v-model="filtroPesquisa.nome"
+                        label="Condição"
+                        placeholder="Abalado..."
+                        prepend-inner-icon="mdi-magnify"
+                        clearable
+                        hide-details
+                        @update:model-value="filtrarComAtraso"
+                    />
+                    <v-text-field
+                        v-model="filtroPesquisa.texto"
+                        label="Procurar no texto"
+                        placeholder="Testes de perícia..."
+                        prepend-inner-icon="mdi-text-search"
+                        clearable
+                        hide-details
+                        @update:model-value="filtrarComAtraso"
+                    />
+                </div>
+                <div class="d-flex justify-end">
+                    <v-btn
+                        variant="text"
+                        color="tormentaText"
+                        prepend-icon="mdi-filter-remove-outline"
+                        @click="resetFiltro"
+                    >
+                        Limpar filtros
+                    </v-btn>
+                </div>
+            </div>
+
             <v-progress-linear v-if="carregando" indeterminate color="tormentaText" />
             <v-alert v-else-if="!condicoes.length" type="warning" variant="tonal">
                 Não foi possível carregar as condições.
             </v-alert>
+            <template v-else>
+                <p class="contagem">
+                    {{ condicoesFiltradas.length }} de {{ condicoes.length }} condições encontradas
+                </p>
 
-            <!-- verbetes em colunas, no formato do livro: "Termo. texto" -->
-            <div v-else class="verbetes">
-                <article v-for="condicao in condicoes" :key="condicao.id" class="verbete">
-                    <h3 class="verbete__nome">{{ condicao.nome }}.</h3>
-                    <div class="livro livro-justificado" v-html="condicao.descricao" />
-                    <hr class="ornamento verbete__separador" />
-                </article>
-            </div>
+                <!-- verbetes em colunas, no formato do livro: "Termo. texto" -->
+                <div v-if="condicoesFiltradas.length" class="verbetes">
+                    <article v-for="condicao in condicoesFiltradas" :key="condicao.id" class="verbete">
+                        <h3 class="verbete__nome">{{ condicao.nome }}.</h3>
+                        <div
+                            class="livro livro-justificado"
+                            v-html="destacar(condicao.descricao, textoDestaque)"
+                        />
+                        <hr class="ornamento verbete__separador" />
+                    </article>
+                </div>
+                <v-alert v-else type="info" variant="tonal" icon="mdi-book-search-outline">
+                    Nenhuma condição combina com a busca. Tente remover algum filtro.
+                </v-alert>
+            </template>
         </section>
     </div>
 </template>

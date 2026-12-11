@@ -210,6 +210,9 @@ p.livro { margin: 0 0 0.6em; }
     gap: 10px;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
 }
+.grade-filtros--larga {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
 
 .contagem {
     margin: 4px 0 14px;
